@@ -1,0 +1,98 @@
+# Adapter Seller
+
+Central SaaS multiempresa de monitoramento de vendas e expedição do Mercado Livre: relatórios,
+listas de separação e etiquetas oficiais agrupadas em PDF, entregues pelo WhatsApp.
+"Adapter Seller" é nome provisório — o branding é configurável (`APP_NAME`).
+pt-BR, BRL, fuso padrão `America/Sao_Paulo`.
+
+> **Estado atual: Etapa 1 concluída** (fundação, autenticação, multiempresa, auditoria).
+> Integração Mercado Livre, lotes de etiquetas, WhatsApp e agendamentos **ainda não existem**.
+> Veja [docs/etapas.md](docs/etapas.md) para o plano, o que está pronto e as pendências reais.
+
+## Stack
+
+Node.js 24 LTS · TypeScript · Fastify 5 · Prisma 7 (driver `pg`) · PostgreSQL 18 · Redis 8 + BullMQ 5 ·
+React 19 + Vite 8 · pnpm workspaces · Docker Compose · Traefik (existente na VPS).
+Decisões e justificativas em [docs/adr](docs/adr).
+
+```text
+apps/api        API REST /api/v1 (Fastify)          apps/worker   jobs BullMQ (processo independente)
+apps/web        SPA React                           packages/db   schema Prisma, migrations, client
+packages/shared config, papéis, erros, criptografia packages/{integrations,storage}  (etapas 2–4)
+infra/          Dockerfile, nginx, scripts          docs/         ADRs, etapas, operação
+```
+
+## Desenvolvimento local
+
+Pré-requisitos: Node.js ≥ 24, pnpm 10 (`npm i -g pnpm@10.13.1`).
+
+```bash
+pnpm install                      # instala e gera o client Prisma
+cp .env.example .env              # preencha SESSION_SECRET e TOKEN_ENCRYPTION_KEY (comandos no arquivo)
+```
+
+Banco e Redis — escolha uma opção:
+
+- **Docker:** `docker compose -f compose.dev.yaml up -d` (Postgres e Redis em 127.0.0.1).
+- **Sem Docker:** `pnpm dev:db` (PostgreSQL embutido, dados em `.data/postgres`). O worker precisa
+  de Redis (Docker, WSL ou Memurai); sem `REDIS_URL` a API funciona, com rate limit em memória.
+
+```bash
+pnpm db:migrate:deploy            # aplica migrations
+pnpm bootstrap:owner -- --email voce@empresa.com.br --name "Seu Nome" --org "Minha Loja"
+pnpm dev:api                      # http://localhost:3000
+pnpm dev:web                      # http://localhost:5173 (proxy /api → :3000)
+pnpm dev:worker                   # requer REDIS_URL
+```
+
+O bootstrap só funciona enquanto não houver nenhum OWNER e pede a senha sem eco (não existe senha
+padrão). Demais usuários entram por **convite** (Configurações → Convites): o link é exibido uma
+única vez e deve ser enviado pelo OWNER por canal seguro — o MVP não envia e-mails.
+
+## Qualidade
+
+```bash
+pnpm lint && pnpm typecheck && pnpm test && pnpm build    # ou: pnpm check
+```
+
+Os testes de integração usam **PostgreSQL real**: sobem um PostgreSQL 18 embutido em diretório
+temporário (sem Docker) e aplicam as migrations com `prisma migrate deploy`. Para usar um servidor
+existente (ex.: CI), defina `TEST_DATABASE_ADMIN_URL=postgresql://user:pass@host:5432/postgres`.
+
+## API
+
+- Base `/api/v1`; contrato OpenAPI 3.1 em `GET /api/v1/openapi.json`.
+- Erros: `{ "error": { "code", "message", "details?", "requestId" } }`.
+- Autenticação por cookie de sessão HttpOnly; mutações exigem `X-CSRF-Token` (retornado por
+  `/auth/login` e `/auth/me`) e `Origin` da própria aplicação.
+
+| Rota | Permissão |
+|---|---|
+| `POST /auth/login`, `POST /invites/preview`, `POST /invites/accept` | pública (rate limit) |
+| `POST /auth/logout`, `GET /auth/me`, `POST /auth/tenant`, `GET /tenant` | autenticado |
+| `PATCH /tenant` | OWNER |
+| `GET/PATCH/DELETE /members…`, `GET/POST/DELETE /invites…` | OWNER |
+| `GET /audit` | OWNER |
+| `GET /health/live`, `GET /health/ready` | pública, sem segredos |
+
+## Produção
+
+Resumo (detalhes, backup/restore e rollback em [docs/operacao.md](docs/operacao.md)):
+
+```bash
+cp .env.example .env   # valores reais; confirme rede/entrypoint/certresolver do Traefik
+docker compose build
+docker compose up -d   # migrate roda antes de api/worker
+docker compose run --rm api node dist/cli/bootstrap-owner.js --email ... --name ... --org ...
+```
+
+Nenhum deploy foi executado por este repositório. **Nunca** use `docker compose down -v` em produção.
+
+## Segurança e LGPD (resumo)
+
+Argon2id; sessões opacas (HMAC no banco) com expiração absoluta e por inatividade; CSRF; checagem
+de Origin; rate limiting e bloqueio por tentativas; CSP/HSTS; FKs compostas por organização;
+tokens OAuth cifrados com AES-256-GCM (chave externa, versionada, AAD por registro); logs sem
+cookies, tokens nem query strings; trilha de auditoria. Detalhes em
+[docs/adr/0002](docs/adr/0002-multiempresa-e-isolamento.md) e
+[docs/adr/0003](docs/adr/0003-autenticacao-sessao-csrf.md).

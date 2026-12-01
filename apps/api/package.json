@@ -1,0 +1,35 @@
+{
+  "name": "@adapter/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/server.ts",
+    "start": "node dist/server.js",
+    "build": "node ../../infra/scripts/bundle.mjs src/server.ts src/cli/bootstrap-owner.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "bootstrap:owner": "tsx --env-file-if-exists=../../.env src/cli/bootstrap-owner.ts"
+  },
+  "dependencies": {
+    "@adapter/db": "workspace:*",
+    "@adapter/shared": "workspace:*",
+    "@fastify/cookie": "11.1.5",
+    "@fastify/cors": "11.4.3",
+    "@fastify/helmet": "13.2.0",
+    "@fastify/rate-limit": "11.3.0",
+    "@fastify/swagger": "9.9.5",
+    "@node-rs/argon2": "2.2.2",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "fastify": "5.12.8",
+    "fastify-plugin": "6.0.0",
+    "fastify-type-provider-zod": "7.0.0",
+    "ioredis": "5.11.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "tsx": "4.23.15",
+    "vitest": "4.1.12"
+  }
+}

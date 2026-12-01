@@ -1,0 +1,182 @@
+# Produção (Debian + Docker Compose + Traefik existente).
+# - Nenhuma porta publicada no host; somente "web" entra na rede externa do Traefik.
+# - "migrate" roda uma vez e precisa terminar com sucesso antes de api/worker.
+# - NUNCA use "docker compose down -v" em produção (apaga banco, filas e arquivos).
+# Confirme TRAEFIK_NETWORK, TRAEFIK_ENTRYPOINT e TRAEFIK_CERTRESOLVER antes do deploy.
+name: adapter-seller
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-app-env: &app-env
+  NODE_ENV: production
+  TZ: ${TZ:-America/Sao_Paulo}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  DATABASE_URL: postgresql://${POSTGRES_USER:-adapter}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-adapter_seller}
+  REDIS_URL: redis://redis:6379
+
+x-hardening: &hardening
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  logging: *logging
+
+services:
+  postgres:
+    image: postgres:18.7-alpine3.24
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-adapter}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-adapter_seller}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    shm_size: 128mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [backend]
+    logging: *logging
+    deploy:
+      resources:
+        limits:
+          memory: ${POSTGRES_MEM_LIMIT:-1g}
+
+  redis:
+    image: redis:8.12.0-alpine3.23
+    restart: unless-stopped
+    # AOF para não perder filas; noeviction é obrigatório para BullMQ.
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [backend]
+    logging: *logging
+    deploy:
+      resources:
+        limits:
+          memory: ${REDIS_MEM_LIMIT:-512m}
+
+  migrate:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile
+      target: migrate
+    image: adapter-seller-migrate:${APP_VERSION:-local}
+    restart: "no"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-adapter}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-adapter_seller}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [backend]
+    logging: *logging
+
+  api:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile
+      target: api
+    image: adapter-seller-api:${APP_VERSION:-local}
+    environment:
+      <<: *app-env
+      APP_URL: ${APP_URL:?defina APP_URL}
+      API_HOST: 0.0.0.0
+      API_PORT: "3000"
+      # Saltos de proxy confiáveis: Traefik → nginx (web) → api.
+      TRUST_PROXY: ${TRUST_PROXY:-2}
+      SESSION_SECRET: ${SESSION_SECRET:?defina SESSION_SECRET}
+      TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:?defina TOKEN_ENCRYPTION_KEY}
+    volumes:
+      - storage:/var/lib/adapter-seller/storage
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [backend]
+    deploy:
+      resources:
+        limits:
+          memory: ${API_MEM_LIMIT:-512m}
+
+  worker:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile
+      target: worker
+    image: adapter-seller-worker:${APP_VERSION:-local}
+    environment:
+      <<: *app-env
+    volumes:
+      - storage:/var/lib/adapter-seller/storage
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [backend]
+    deploy:
+      resources:
+        limits:
+          memory: ${WORKER_MEM_LIMIT:-768m}
+
+  web:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile
+      target: web
+      args:
+        VITE_APP_NAME: ${APP_NAME:-Adapter Seller}
+    image: adapter-seller-web:${APP_VERSION:-local}
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [backend, traefik]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: ${TRAEFIK_NETWORK:?defina TRAEFIK_NETWORK}
+      traefik.http.routers.adapter-seller.rule: Host(`${TRAEFIK_HOST:?defina TRAEFIK_HOST}`)
+      traefik.http.routers.adapter-seller.entrypoints: ${TRAEFIK_ENTRYPOINT:?defina TRAEFIK_ENTRYPOINT}
+      traefik.http.routers.adapter-seller.tls: "true"
+      traefik.http.routers.adapter-seller.tls.certresolver: ${TRAEFIK_CERTRESOLVER:?defina TRAEFIK_CERTRESOLVER}
+      traefik.http.services.adapter-seller.loadbalancer.server.port: "8080"
+    deploy:
+      resources:
+        limits:
+          memory: ${WEB_MEM_LIMIT:-128m}
+
+networks:
+  # Rede privada dos serviços (sem portas publicadas). Não é "internal" porque api/worker
+  # precisam de saída para a API do Mercado Livre e do provedor WhatsApp.
+  backend:
+    driver: bridge
+  traefik:
+    external: true
+    name: ${TRAEFIK_NETWORK:?defina TRAEFIK_NETWORK}
+
+volumes:
+  pgdata:
+  redisdata:
+  storage:

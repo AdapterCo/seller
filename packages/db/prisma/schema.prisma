@@ -1,0 +1,708 @@
+// Adapter Seller — modelo de dados.
+// Convenções: UUID v7 internos, timestamps timestamptz (UTC), IDs externos como texto,
+// valores monetários Decimal. Relações filhas usam FK composta (id, tenant_id) para que o
+// banco garanta que nenhum registro aponte para outra organização.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  OWNER
+  OPERATOR
+  VIEWER
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum MarketplaceProvider {
+  MERCADOLIVRE
+}
+
+enum AccountStatus {
+  ACTIVE
+  RECONNECT_REQUIRED
+  DISCONNECTED
+}
+
+enum SyncKind {
+  INITIAL
+  INCREMENTAL
+  RECONCILE
+}
+
+enum SyncRunStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+enum LabelState {
+  WAITING
+  ELIGIBLE
+  RESERVED
+  GENERATED
+  FAILED
+  INVALIDATED
+}
+
+enum PrintStatus {
+  NOT_CONFIRMED
+  CONFIRMED
+}
+
+enum BatchKind {
+  NORMAL
+  REPRINT
+}
+
+enum BatchStatus {
+  PENDING
+  PROCESSING
+  READY
+  PARTIAL
+  FAILED
+  INVALIDATED
+}
+
+enum BatchItemStatus {
+  PENDING
+  GENERATED
+  FAILED
+  INVALIDATED
+}
+
+enum FileKind {
+  LABELS_PDF
+  PICKING_PDF
+  PICKING_CSV
+  REPORT_CSV
+  REPORT_PDF
+}
+
+enum RecipientStatus {
+  PENDING_VERIFICATION
+  VERIFIED
+  DISABLED
+}
+
+enum ScheduleRunStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+  MISSED
+  SKIPPED
+}
+
+enum OutboxStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+  UNKNOWN
+  CANCELLED
+}
+
+enum MessageKind {
+  SUMMARY
+  LABELS
+  PICKING
+  REPORT
+}
+
+// ───────────────────────── Organizações e acesso ─────────────────────────
+
+model Tenant {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String
+  slug      String   @unique
+  timezone  String   @default("America/Sao_Paulo")
+  currency  String   @default("BRL") @db.Char(3)
+  settings  Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  memberships    Membership[]
+  invites        Invite[]
+  sessions       Session[]
+  accounts       MarketplaceAccount[]
+  oauthStates    OAuthState[]
+  syncStates     SyncState[]
+  syncRuns       SyncRun[]
+  orders         Order[]
+  orderItems     OrderItem[]
+  shipments      Shipment[]
+  orderShipments OrderShipment[]
+  batches        LabelBatch[]
+  batchItems     LabelBatchItem[]
+  files          FileArtifact[]
+  recipients     Recipient[]
+  schedules      Schedule[]
+  scheduleRecips ScheduleRecipient[]
+  scheduleRuns   ScheduleRun[]
+  outbox         OutboxMessage[]
+  deliveries     DeliveryAttempt[]
+  auditLogs      AuditLog[]
+
+  @@map("tenants")
+}
+
+model User {
+  id               String     @id @default(uuid(7)) @db.Uuid
+  /// Sempre armazenado em minúsculas.
+  email            String     @unique
+  name             String
+  passwordHash     String     @map("password_hash")
+  status           UserStatus @default(ACTIVE)
+  failedLoginCount Int        @default(0) @map("failed_login_count")
+  lockedUntil      DateTime?  @map("locked_until") @db.Timestamptz(3)
+  lastLoginAt      DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  memberships Membership[]
+  sessions    Session[]
+  invitesSent Invite[]     @relation("InviteInvitedBy")
+  invitesUsed Invite[]     @relation("InviteAcceptedBy")
+
+  @@map("users")
+}
+
+model Membership {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  role      Role
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId])
+  @@index([userId])
+  @@map("memberships")
+}
+
+model Session {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  /// HMAC-SHA256 do token do cookie; o token em claro nunca é persistido.
+  tokenHash  String    @unique @map("token_hash")
+  userId    String    @map("user_id") @db.Uuid
+  /// Organização ativa da sessão.
+  tenantId   String    @map("tenant_id") @db.Uuid
+  ip         String?
+  userAgent  String?   @map("user_agent")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model Invite {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  email        String
+  role         Role
+  tokenHash    String    @unique @map("token_hash")
+  invitedById  String?   @map("invited_by_id") @db.Uuid
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(3)
+  acceptedAt   DateTime? @map("accepted_at") @db.Timestamptz(3)
+  acceptedById String?   @map("accepted_by_id") @db.Uuid
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  invitedBy  User?  @relation("InviteInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+  acceptedBy User?  @relation("InviteAcceptedBy", fields: [acceptedById], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt])
+  @@map("invites")
+}
+
+// ───────────────────────── Marketplace ─────────────────────────
+
+model MarketplaceAccount {
+  id              String              @id @default(uuid(7)) @db.Uuid
+  tenantId        String              @map("tenant_id") @db.Uuid
+  provider        MarketplaceProvider
+  sellerId        String              @map("seller_id")
+  nickname        String?
+  siteId          String?             @map("site_id")
+  /// AES-256-GCM com AAD = id da conta. Ver packages/shared/src/crypto.ts.
+  accessTokenEnc  String?             @map("access_token_enc")
+  refreshTokenEnc String?             @map("refresh_token_enc")
+  tokenExpiresAt  DateTime?           @map("token_expires_at") @db.Timestamptz(3)
+  scopes          String?
+  status          AccountStatus       @default(ACTIVE)
+  statusReason    String?             @map("status_reason")
+  lastRefreshAt   DateTime?           @map("last_refresh_at") @db.Timestamptz(3)
+  connectedById   String?             @map("connected_by_id") @db.Uuid
+  disconnectedAt  DateTime?           @map("disconnected_at") @db.Timestamptz(3)
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant    Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  syncState SyncState?
+  syncRuns  SyncRun[]
+  orders    Order[]
+  shipments Shipment[]
+  batches   LabelBatch[]
+  schedules Schedule[]
+
+  @@unique([tenantId, provider, sellerId])
+  @@unique([id, tenantId])
+  @@index([tenantId])
+  @@map("marketplace_accounts")
+}
+
+model OAuthState {
+  id              String              @id @default(uuid(7)) @db.Uuid
+  tenantId        String              @map("tenant_id") @db.Uuid
+  sessionId       String              @map("session_id") @db.Uuid
+  userId          String              @map("user_id") @db.Uuid
+  provider        MarketplaceProvider
+  stateHash       String              @unique @map("state_hash")
+  /// Code verifier PKCE cifrado (AAD = id do state).
+  codeVerifierEnc String?             @map("code_verifier_enc")
+  expiresAt       DateTime            @map("expires_at") @db.Timestamptz(3)
+  usedAt          DateTime?           @map("used_at") @db.Timestamptz(3)
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("oauth_states")
+}
+
+model SyncState {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  tenantId          String    @map("tenant_id") @db.Uuid
+  accountId         String    @unique @map("account_id") @db.Uuid
+  /// Cursor de atualização (UTC). Só avança após janela inteira processada.
+  cursorAt          DateTime? @map("cursor_at") @db.Timestamptz(3)
+  initialImportDone Boolean   @default(false) @map("initial_import_done")
+  lastSuccessAt     DateTime? @map("last_success_at") @db.Timestamptz(3)
+  lastAttemptAt     DateTime? @map("last_attempt_at") @db.Timestamptz(3)
+  lastReconcileAt   DateTime? @map("last_reconcile_at") @db.Timestamptz(3)
+  lastErrorCode     String?   @map("last_error_code")
+  lastErrorMessage  String?   @map("last_error_message")
+  lockOwner         String?   @map("lock_owner")
+  lockedUntil       DateTime? @map("locked_until") @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant  Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  account MarketplaceAccount @relation(fields: [accountId, tenantId], references: [id, tenantId], onDelete: Cascade)
+
+  @@unique([accountId, tenantId])
+  @@index([tenantId])
+  @@map("sync_states")
+}
+
+model SyncRun {
+  id                String        @id @default(uuid(7)) @db.Uuid
+  tenantId          String        @map("tenant_id") @db.Uuid
+  accountId         String        @map("account_id") @db.Uuid
+  kind              SyncKind
+  status            SyncRunStatus @default(RUNNING)
+  windowFrom        DateTime?     @map("window_from") @db.Timestamptz(3)
+  windowTo          DateTime?     @map("window_to") @db.Timestamptz(3)
+  pagesFetched      Int           @default(0) @map("pages_fetched")
+  ordersUpserted    Int           @default(0) @map("orders_upserted")
+  shipmentsUpserted Int           @default(0) @map("shipments_upserted")
+  /// Mensagens sanitizadas: nunca corpos de resposta ou dados de compradores.
+  errorCode         String?       @map("error_code")
+  errorMessage      String?       @map("error_message")
+  startedAt         DateTime      @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt        DateTime?     @map("finished_at") @db.Timestamptz(3)
+
+  tenant  Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  account MarketplaceAccount @relation(fields: [accountId, tenantId], references: [id, tenantId], onDelete: Cascade)
+
+  @@index([tenantId, accountId, startedAt])
+  @@map("sync_runs")
+}
+
+// ───────────────────────── Vendas e envios ─────────────────────────
+
+model Order {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  accountId     String    @map("account_id") @db.Uuid
+  externalId    String    @map("external_id")
+  packId        String?   @map("pack_id")
+  status        String
+  statusDetail  String?   @map("status_detail")
+  paymentStatus String?   @map("payment_status")
+  currency      String    @db.Char(3)
+  totalAmount   Decimal   @map("total_amount") @db.Decimal(14, 2)
+  paidAmount    Decimal?  @map("paid_amount") @db.Decimal(14, 2)
+  tags          String[]  @default([])
+  dateCreated   DateTime  @map("date_created") @db.Timestamptz(3)
+  dateClosed    DateTime? @map("date_closed") @db.Timestamptz(3)
+  dateUpdated   DateTime? @map("date_updated") @db.Timestamptz(3)
+  cancelledAt   DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant    Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  account   MarketplaceAccount @relation(fields: [accountId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  items     OrderItem[]
+  shipments OrderShipment[]
+
+  @@unique([accountId, externalId])
+  @@unique([id, tenantId])
+  @@index([tenantId, dateCreated])
+  @@index([tenantId, status])
+  @@index([packId])
+  @@map("orders")
+}
+
+model OrderItem {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  orderId        String   @map("order_id") @db.Uuid
+  /// Chave estável: item_id + variation_id (ou "-" quando ausente).
+  lineKey        String   @map("line_key")
+  itemId         String   @map("item_id")
+  variationId    String?  @map("variation_id")
+  sku            String?
+  title          String
+  variationLabel String?  @map("variation_label")
+  quantity       Int
+  unitPrice      Decimal  @map("unit_price") @db.Decimal(14, 2)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  order  Order  @relation(fields: [orderId, tenantId], references: [id, tenantId], onDelete: Cascade)
+
+  @@unique([orderId, lineKey])
+  @@index([tenantId, sku])
+  @@map("order_items")
+}
+
+model Shipment {
+  id                 String      @id @default(uuid(7)) @db.Uuid
+  tenantId           String      @map("tenant_id") @db.Uuid
+  accountId          String      @map("account_id") @db.Uuid
+  externalId         String      @map("external_id")
+  status             String?
+  substatus          String?
+  logisticType       String?     @map("logistic_type")
+  mode               String?
+  labelState         LabelState  @default(WAITING) @map("label_state")
+  /// Motivo legível da (in)elegibilidade, sem dados pessoais.
+  labelReason        String?     @map("label_reason")
+  printStatus        PrintStatus @default(NOT_CONFIRMED) @map("print_status")
+  printConfirmedAt   DateTime?   @map("print_confirmed_at") @db.Timestamptz(3)
+  printConfirmedById String?     @map("print_confirmed_by_id") @db.Uuid
+  dateCreated        DateTime?   @map("date_created") @db.Timestamptz(3)
+  lastUpdated        DateTime?   @map("last_updated") @db.Timestamptz(3)
+  invalidatedAt      DateTime?   @map("invalidated_at") @db.Timestamptz(3)
+  createdAt          DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant     Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  account    MarketplaceAccount @relation(fields: [accountId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  orders     OrderShipment[]
+  batchItems LabelBatchItem[]
+
+  @@unique([accountId, externalId])
+  @@unique([id, tenantId])
+  @@index([tenantId, labelState])
+  @@map("shipments")
+}
+
+model OrderShipment {
+  tenantId   String @map("tenant_id") @db.Uuid
+  orderId    String @map("order_id") @db.Uuid
+  shipmentId String @map("shipment_id") @db.Uuid
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  order    Order    @relation(fields: [orderId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  shipment Shipment @relation(fields: [shipmentId, tenantId], references: [id, tenantId], onDelete: Cascade)
+
+  @@id([orderId, shipmentId])
+  @@index([shipmentId])
+  @@index([tenantId])
+  @@map("order_shipments")
+}
+
+// ───────────────────────── Lotes de etiquetas ─────────────────────────
+
+model LabelBatch {
+  id             String      @id @default(uuid(7)) @db.Uuid
+  tenantId       String      @map("tenant_id") @db.Uuid
+  accountId      String      @map("account_id") @db.Uuid
+  kind           BatchKind   @default(NORMAL)
+  status         BatchStatus @default(PENDING)
+  idempotencyKey String      @map("idempotency_key")
+  reprintReason  String?     @map("reprint_reason")
+  reprintOfId    String?     @map("reprint_of_id") @db.Uuid
+  createdById    String?     @map("created_by_id") @db.Uuid
+  scheduleRunId  String?     @map("schedule_run_id") @db.Uuid
+  shipmentCount  Int         @default(0) @map("shipment_count")
+  leaseOwner     String?     @map("lease_owner")
+  leaseExpiresAt DateTime?   @map("lease_expires_at") @db.Timestamptz(3)
+  attempts       Int         @default(0)
+  errorSummary   String?     @map("error_summary")
+  startedAt      DateTime?   @map("started_at") @db.Timestamptz(3)
+  finishedAt     DateTime?   @map("finished_at") @db.Timestamptz(3)
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant  Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  account MarketplaceAccount @relation(fields: [accountId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  items   LabelBatchItem[]
+  files   FileArtifact[]
+  outbox  OutboxMessage[]
+
+  @@unique([tenantId, idempotencyKey])
+  @@unique([id, tenantId])
+  @@index([tenantId, createdAt])
+  @@index([status, leaseExpiresAt])
+  @@map("label_batches")
+}
+
+model LabelBatchItem {
+  id                String          @id @default(uuid(7)) @db.Uuid
+  tenantId          String          @map("tenant_id") @db.Uuid
+  batchId           String          @map("batch_id") @db.Uuid
+  shipmentId        String          @map("shipment_id") @db.Uuid
+  position          Int
+  status            BatchItemStatus @default(PENDING)
+  /// Reserva ativa para lote NORMAL. Índice único parcial (migration SQL) garante no
+  /// máximo uma reserva ativa por envio.
+  reservationActive Boolean         @default(false) @map("reservation_active")
+  attempts          Int             @default(0)
+  errorCode         String?         @map("error_code")
+  errorMessage      String?         @map("error_message")
+  pageStart         Int?            @map("page_start")
+  pageCount         Int?            @map("page_count")
+  /// Snapshot de itens para separação (SKU, título, quantidade, refs). Sem dados de comprador.
+  snapshot          Json            @default("{}")
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant   Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  batch    LabelBatch @relation(fields: [batchId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  shipment Shipment   @relation(fields: [shipmentId, tenantId], references: [id, tenantId], onDelete: Cascade)
+
+  @@unique([batchId, shipmentId])
+  @@index([shipmentId])
+  @@index([tenantId])
+  @@map("label_batch_items")
+}
+
+model FileArtifact {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  batchId     String?   @map("batch_id") @db.Uuid
+  kind        FileKind
+  /// Chave aleatória no storage privado; nunca derivada de entrada do usuário.
+  storageKey  String    @unique @map("storage_key")
+  fileName    String    @map("file_name")
+  mimeType    String    @map("mime_type")
+  sha256      String
+  bytes       Int
+  pages       Int?
+  volume      Int?
+  createdById String?   @map("created_by_id") @db.Uuid
+  expiresAt   DateTime? @map("expires_at") @db.Timestamptz(3)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  batch  LabelBatch? @relation(fields: [batchId, tenantId], references: [id, tenantId], onDelete: Restrict)
+
+  @@unique([id, tenantId])
+  @@index([tenantId, createdAt])
+  @@index([expiresAt])
+  @@map("file_artifacts")
+}
+
+// ───────────────────────── WhatsApp e agendamentos ─────────────────────────
+
+model Recipient {
+  id                String          @id @default(uuid(7)) @db.Uuid
+  tenantId          String          @map("tenant_id") @db.Uuid
+  name              String
+  /// Número E.164, ex.: +5511999999999.
+  phoneE164         String          @map("phone_e164")
+  status            RecipientStatus @default(PENDING_VERIFICATION)
+  canReceiveReports Boolean         @default(true) @map("can_receive_reports")
+  /// Etiquetas contêm dados pessoais: desabilitado por padrão.
+  canReceiveLabels  Boolean         @default(false) @map("can_receive_labels")
+  verifiedAt        DateTime?       @map("verified_at") @db.Timestamptz(3)
+  consentNote       String?         @map("consent_note")
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant    Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  schedules ScheduleRecipient[]
+  outbox    OutboxMessage[]
+
+  @@unique([tenantId, phoneE164])
+  @@unique([id, tenantId])
+  @@map("recipients")
+}
+
+model Schedule {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  accountId      String?  @map("account_id") @db.Uuid
+  name           String
+  /// Agendamentos nascem desativados; exigem configuração explícita do usuário.
+  enabled        Boolean  @default(false)
+  /// Horários locais "HH:MM" no fuso da organização.
+  times          String[] @default([])
+  /// Dias da semana ISO (1=segunda … 7=domingo).
+  weekdays       Int[]    @default([])
+  reportType     String   @default("DAILY_SUMMARY") @map("report_type")
+  generateLabels Boolean  @default(false) @map("generate_labels")
+  sendDocuments  Boolean  @default(false) @map("send_documents")
+  sendWhenEmpty  Boolean  @default(false) @map("send_when_empty")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant     Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  account    MarketplaceAccount? @relation(fields: [accountId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  recipients ScheduleRecipient[]
+  runs       ScheduleRun[]
+
+  @@unique([id, tenantId])
+  @@index([tenantId])
+  @@map("schedules")
+}
+
+model ScheduleRecipient {
+  tenantId    String @map("tenant_id") @db.Uuid
+  scheduleId  String @map("schedule_id") @db.Uuid
+  recipientId String @map("recipient_id") @db.Uuid
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  schedule  Schedule  @relation(fields: [scheduleId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  recipient Recipient @relation(fields: [recipientId, tenantId], references: [id, tenantId], onDelete: Cascade)
+
+  @@id([scheduleId, recipientId])
+  @@index([tenantId])
+  @@map("schedule_recipients")
+}
+
+model ScheduleRun {
+  id           String            @id @default(uuid(7)) @db.Uuid
+  tenantId     String            @map("tenant_id") @db.Uuid
+  scheduleId   String            @map("schedule_id") @db.Uuid
+  /// Ocorrência planejada em UTC. Única por agendamento (deduplicação).
+  occurrenceAt DateTime          @map("occurrence_at") @db.Timestamptz(3)
+  status       ScheduleRunStatus @default(PENDING)
+  manual       Boolean           @default(false)
+  batchId      String?           @map("batch_id") @db.Uuid
+  errorMessage String?           @map("error_message")
+  startedAt    DateTime?         @map("started_at") @db.Timestamptz(3)
+  finishedAt   DateTime?         @map("finished_at") @db.Timestamptz(3)
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  schedule Schedule        @relation(fields: [scheduleId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  outbox   OutboxMessage[]
+
+  @@unique([scheduleId, occurrenceAt])
+  @@unique([id, tenantId])
+  @@index([tenantId, createdAt])
+  @@map("schedule_runs")
+}
+
+model OutboxMessage {
+  id                String       @id @default(uuid(7)) @db.Uuid
+  tenantId          String       @map("tenant_id") @db.Uuid
+  recipientId       String       @map("recipient_id") @db.Uuid
+  batchId           String?      @map("batch_id") @db.Uuid
+  scheduleRunId     String?      @map("schedule_run_id") @db.Uuid
+  kind              MessageKind
+  /// Chave idempotente: lote/destinatário/tipo.
+  idempotencyKey    String       @map("idempotency_key")
+  status            OutboxStatus @default(PENDING)
+  /// Texto e referências de arquivos. Sem dados de compradores.
+  payload           Json
+  attempts          Int          @default(0)
+  maxAttempts       Int          @default(5) @map("max_attempts")
+  nextAttemptAt     DateTime     @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  providerMessageId String?      @map("provider_message_id")
+  lastError         String?      @map("last_error")
+  sentAt            DateTime?    @map("sent_at") @db.Timestamptz(3)
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant      Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  recipient   Recipient         @relation(fields: [recipientId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  batch       LabelBatch?       @relation(fields: [batchId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  scheduleRun ScheduleRun?      @relation(fields: [scheduleRunId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  attemptsLog DeliveryAttempt[]
+
+  @@unique([tenantId, idempotencyKey])
+  @@unique([id, tenantId])
+  @@index([status, nextAttemptAt])
+  @@map("outbox_messages")
+}
+
+model DeliveryAttempt {
+  id                String       @id @default(uuid(7)) @db.Uuid
+  tenantId          String       @map("tenant_id") @db.Uuid
+  outboxId          String       @map("outbox_id") @db.Uuid
+  attempt           Int
+  status            OutboxStatus
+  providerStatus    String?      @map("provider_status")
+  providerMessageId String?      @map("provider_message_id")
+  error             String?
+  startedAt         DateTime     @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt        DateTime?    @map("finished_at") @db.Timestamptz(3)
+
+  tenant Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outbox OutboxMessage @relation(fields: [outboxId, tenantId], references: [id, tenantId], onDelete: Cascade)
+
+  @@unique([outboxId, attempt])
+  @@index([tenantId])
+  @@map("delivery_attempts")
+}
+
+// ───────────────────────── Auditoria ─────────────────────────
+
+model AuditLog {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  /// Nulo apenas para eventos de sistema/bootstrap sem organização.
+  tenantId    String?  @map("tenant_id") @db.Uuid
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  action      String
+  targetType  String?  @map("target_type")
+  targetId    String?  @map("target_id")
+  ip          String?
+  userAgent   String?  @map("user_agent")
+  metadata    Json     @default("{}")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+  @@index([action])
+  @@map("audit_logs")
+}

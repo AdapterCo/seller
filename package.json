@@ -1,0 +1,40 @@
+{
+  "name": "adapter-seller",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.13.1",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "postinstall": "pnpm --filter @adapter/db run generate",
+    "lint": "eslint .",
+    "typecheck": "pnpm -r --parallel run typecheck",
+    "test": "pnpm -r run test",
+    "build": "pnpm -r run build",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "db:generate": "pnpm --filter @adapter/db run generate",
+    "db:migrate:deploy": "pnpm --filter @adapter/db run migrate:deploy",
+    "dev:api": "pnpm --filter @adapter/api run dev",
+    "dev:worker": "pnpm --filter @adapter/worker run dev",
+    "dev:web": "pnpm --filter @adapter/web run dev",
+    "bootstrap:owner": "pnpm --filter @adapter/api run bootstrap:owner",
+    "dev:db": "pnpm --filter @adapter/db run dev:db"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.4",
+    "esbuild": "0.28.2",
+    "eslint": "10.16.0",
+    "globals": "17.15.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@prisma/engines",
+      "prisma",
+      "esbuild"
+    ]
+  }
+}

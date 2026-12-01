@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+.data/
+.tmp/
+*.log
+.env
+.env.*
+!.env.example
+compose.override.yaml
+# Arquivos privados (etiquetas, exportações) nunca entram no Git
+storage/
+*.pdf
+packages/db/src/generated/
+.DS_Store

@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/coverage
+**/.data
+**/*.log
+.git
+.env
+.env.*
+!.env.example
+storage
+packages/db/src/generated
+compose.override.yaml

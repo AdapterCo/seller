@@ -1,0 +1,31 @@
+{
+  "name": "@adapter/db",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "generate": "prisma generate",
+    "migrate:deploy": "prisma migrate deploy",
+    "migrate:diff": "prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "echo \"@adapter/db: coberto pelos testes de integração da API\"",
+    "build": "prisma generate",
+    "dev:db": "node scripts/dev-db.mjs"
+  },
+  "dependencies": {
+    "@adapter/shared": "workspace:*",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "dotenv": "17.2.3",
+    "embedded-postgres": "18.7.0-beta.19",
+    "prisma": "7.10.1",
+    "@types/pg": "8.23.1"
+  }
+}

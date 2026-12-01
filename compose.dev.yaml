@@ -1,0 +1,32 @@
+# Desenvolvimento local: apenas Postgres e Redis, publicados somente em 127.0.0.1.
+# API, worker e web rodam no host com `pnpm dev:*`.
+#   docker compose -f compose.dev.yaml up -d
+name: adapter-seller-dev
+
+services:
+  postgres:
+    image: postgres:18.7-alpine3.24
+    environment:
+      POSTGRES_USER: adapter
+      POSTGRES_PASSWORD: adapter_dev
+      POSTGRES_DB: adapter_seller
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata-dev:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adapter -d adapter_seller"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:8.12.0-alpine3.23
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redisdata-dev:/data
+
+volumes:
+  pgdata-dev:
+  redisdata-dev:
