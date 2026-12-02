@@ -20,6 +20,9 @@ import { healthRoutes } from "./health/routes";
 import { createMlDeps, type MlDeps, type SyncQueue } from "./marketplace/ml";
 import { marketplaceRoutes } from "./marketplace/routes";
 import { orderRoutes } from "./orders/routes";
+import { batchRoutes, type BatchQueue } from "./batches/routes";
+import { fileRoutes } from "./batches/files";
+import { LocalStorage, type Storage } from "@adapter/storage";
 import type { FetchLike } from "@adapter/mercadolivre";
 import authPlugin from "./plugins/auth";
 import { registerErrorHandling } from "./plugins/errors";
@@ -35,18 +38,23 @@ export interface AppDeps {
   syncQueue?: SyncQueue | null;
   /** Substitui o fetch da integração (testes com simulador). */
   mlFetch?: FetchLike;
+  /** Fila de geração de lotes (BullMQ); null sem Redis. */
+  batchQueue?: BatchQueue | null;
+  storage?: Storage;
 }
 
 declare module "fastify" {
   interface FastifyInstance {
     ml: MlDeps | null;
     syncQueue: SyncQueue | null;
+    batchQueue: BatchQueue | null;
+    storage: Storage;
   }
 }
 
 export const API_PREFIX = "/api/v1";
 
-export async function buildApp({ config, db, redis = null, logger, syncQueue = null, mlFetch }: AppDeps): Promise<FastifyInstance> {
+export async function buildApp({ config, db, redis = null, logger, syncQueue = null, mlFetch, batchQueue = null, storage }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
     logger: logger ?? {
       level: config.env.LOG_LEVEL,
@@ -77,6 +85,8 @@ export async function buildApp({ config, db, redis = null, logger, syncQueue = n
   app.decorate("db", db);
   app.decorate("ml", createMlDeps(config, db, mlFetch));
   app.decorate("syncQueue", syncQueue);
+  app.decorate("batchQueue", batchQueue);
+  app.decorate("storage", storage ?? new LocalStorage(config.env.STORAGE_PATH));
 
   registerErrorHandling(app);
 
@@ -129,6 +139,8 @@ export async function buildApp({ config, db, redis = null, logger, syncQueue = n
       await api.register(auditRoutes);
       await api.register(marketplaceRoutes);
       await api.register(orderRoutes);
+      await api.register(batchRoutes);
+      await api.register(fileRoutes);
       api.get("/openapi.json", { schema: { hide: true } }, async () => app.swagger());
     },
     { prefix: API_PREFIX },

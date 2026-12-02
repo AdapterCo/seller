@@ -52,7 +52,8 @@ const server = createServer(async (req, res) => {
     body: chunks.length ? Buffer.concat(chunks).toString("utf8") : undefined,
   });
   res.writeHead(response.status, Object.fromEntries(response.headers));
-  res.end(await response.text());
+  // Binário (PDF) não pode passar por decodificação de texto.
+  res.end(Buffer.from(await response.arrayBuffer()));
 });
 
 server.listen(port, "127.0.0.1", () => {

@@ -7,7 +7,7 @@ testes e build passando.
 |---|---|---|
 | 1 | Inspeção, ADRs, monorepo, Docker, banco, autenticação e isolamento | **Concluída** |
 | 2 | OAuth + cliente Mercado Livre, polling/reconciliação, telas Contas/Vendas | **Concluída** (não homologada com conta real) |
-| 3 | Elegibilidade, lotes, união de PDF, storage, lista de separação, Expedição | Pendente |
+| 3 | Elegibilidade, lotes, união de PDF, storage, lista de separação, Expedição | **Concluída** (não homologada com conta real/impressora) |
 | 4 | WhatsApp provider, outbox, destinatários, agendamentos | Pendente |
 | 5 | Dashboard, relatórios, auditoria ampliada, retenção, testes de segurança e E2E | Pendente |
 | 6 | Compose produção final, documentação, backup/restore testado, homologação | Pendente |
@@ -48,7 +48,32 @@ testes e build passando.
   sincronizar → vendas.
 - Testes: 37 no pacote de integração, 40 na API, 3 no worker, 16 em shared, 4 na web.
 
+## Etapa 3 — entregue
+
+- Contrato de `/shipment_labels` validado (máx. 50 IDs, 10×15 cm, nota fiscal no mesmo PDF no Brasil,
+  associação página↔envio não documentada) — decisões em [expedicao.md](expedicao.md).
+- `@adapter/storage`: storage privado local (chaves aleatórias, escrita atômica, anti path traversal).
+- `@adapter/expedition`: reserva concorrente-segura com idempotência, geração com revalidação, download
+  individual (padrão) ou em blocos validados, união via pdf-lib sem rasterizar, volumes, lista de
+  separação PDF/CSV do mesmo snapshot, retry só de pendentes, reimpressão auditada reutilizando etiquetas,
+  confirmação de impressão, recuperação de lotes abandonados e retenção de arquivos.
+- Elegibilidade refinada: somente `logistic_type` com etiqueta do vendedor (doc oficial).
+- Sincronização invalida itens de lote quando a venda é cancelada depois e sinaliza o lote.
+- Migration 3: etiqueta individual por item e número sequencial de lote.
+- API: `POST /batches` (202, Idempotency-Key), `GET /batches`, `GET /batches/:id`, `/retry`, `/reprint`,
+  `/confirm-print`, `GET /files/:id/download`, `GET /shipments/summary`.
+- Worker: fila de lotes, recuperação a cada 2 min, retenção horária; CLI `pnpm batches:once`.
+- Web: telas **Expedição** (contagens, seleção, envios únicos, pendências com motivo) e **Lotes**
+  (progresso, falhas por envio, downloads, refazer falhas, reimprimir com motivo, confirmar impressão).
+- E2E no navegador com simulador: expedição → lote → processamento → downloads → confirmação.
+- Bugs encontrados e corrigidos no E2E: PDF corrompido derrubava o lote inteiro (agora só o item falha,
+  com teste de regressão); manifesto registrava 1 página para etiquetas com nota fiscal.
+
 ## Pendências reais e limitações conhecidas
+
+- **Etiquetas não homologadas**: falta conferir PDF real, leitura do código na impressora e presença de
+  nota fiscal no PDF (roteiro em expedicao.md). Modo `chunk` deve permanecer desligado até lá.
+- Envio de lotes pelo WhatsApp (`POST /batches/:id/send`) é da etapa 4.
 
 - **Mercado Livre não homologado**: sem credenciais do DevCenter e conta vendedora autorizada, tudo foi
   validado contra o simulador. Roteiro de homologação em integracao-mercadolivre.md.
@@ -67,8 +92,9 @@ testes e build passando.
   OAuth e sincronização; não há seed SQL direto (evita dados inconsistentes e usuários com senha padrão).
 - Rate limit falha aberto se o Redis cair (`/health/ready` acusa); o bloqueio por tentativas no banco continua.
 
-## Próxima etapa (3) — dependências e riscos
+## Próxima etapa (4) — dependências e riscos
 
-- Validar contrato de `GET /shipment_labels` (limite de IDs por chamada, formato PDF/ZPL, associação
-  página↔envio). Sem confirmação, baixar individualmente para garantir rastreabilidade.
-- Homologação de etiquetas exige conta real com envios `ready_to_print` e impressora para leitura do código.
+- WhatsApp: inspecionar o contrato real do Adapter Connect (URL, autenticação, instância, formato de envio
+  de texto/documento e resposta) — **necessário acesso/documentação do serviço**. Sem isso, apenas o
+  provedor mock (dev/testes) e a interface ficam prontos; integração real bloqueada.
+- Alternativa Meta Cloud API exige conta Business, número verificado e templates aprovados.

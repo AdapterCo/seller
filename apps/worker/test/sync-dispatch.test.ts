@@ -68,3 +68,23 @@ describe("despacho de sincronização", () => {
     expect(await runSyncJob(deps, { tenantId: tenant.id, accountId: acc.id, kind: "AUTO" })).toMatchObject({ result: "ACCOUNT_INACTIVE" });
   });
 });
+
+describe("recuperação de lotes", () => {
+  it("reenfileira lotes pendentes sem job e com lease expirado; ignora lotes em andamento", async () => {
+    const { recoverBatches } = await import("../src/processors/batches");
+    const tenant = await db.tenant.create({ data: { name: "R", slug: `r-${randomUUID()}` } });
+    const acc = await db.marketplaceAccount.create({ data: { tenantId: tenant.id, provider: "MERCADOLIVRE", sellerId: "R1" } });
+    const old = new Date(Date.now() - 5 * 60_000);
+    const mk = (status: "PENDING" | "PROCESSING" | "READY", leaseExpiresAt: Date | null) =>
+      db.labelBatch.create({ data: { tenantId: tenant.id, accountId: acc.id, status, idempotencyKey: randomUUID(), leaseExpiresAt, updatedAt: old } });
+    const pending = await mk("PENDING", null);
+    const abandoned = await mk("PROCESSING", new Date(Date.now() - 1000));
+    await mk("PROCESSING", new Date(Date.now() + 60_000));
+    await mk("READY", null);
+    const jobs: string[] = [];
+    await recoverBatches(db, { add: async (_n, data, opts) => void jobs.push(`${data.batchId}:${opts.jobId}`) });
+    const mine = jobs.filter((j) => j.startsWith(pending.id) || j.startsWith(abandoned.id));
+    expect(mine.sort()).toEqual([`${abandoned.id}:batch-${abandoned.id}`, `${pending.id}:batch-${pending.id}`].sort());
+    expect(jobs.filter((j) => !mine.includes(j)).every((j) => !j.includes(tenant.id))).toBe(true);
+  });
+});

@@ -200,3 +200,25 @@ describe("sincronização por polling", () => {
     expect(await a.db.order.count({ where: { tenantId: a.tenantId } })).toBe(1);
   });
 });
+
+describe("cancelamento após inclusão em lote", () => {
+  it("invalida o item do lote, libera a reserva e sinaliza o lote para revisão", async () => {
+    const env = await setupAccount();
+    env.fake.addOrder({ id: "7900000001", shipmentId: "8900000001", lastUpdated: ago(30), items: [item("Z")] });
+    env.fake.addShipment("8900000001");
+    await env.sync();
+    const ship = await env.db.shipment.findFirstOrThrow({ where: { accountId: env.accountId } });
+    const batch = await env.db.labelBatch.create({ data: { tenantId: env.tenantId, accountId: env.accountId, status: "READY", idempotencyKey: `k-${ship.id}` } });
+    await env.db.labelBatchItem.create({ data: { tenantId: env.tenantId, batchId: batch.id, shipmentId: ship.id, position: 1, status: "GENERATED", reservationActive: true } });
+    await env.db.shipment.update({ where: { id: ship.id }, data: { labelState: "GENERATED" } });
+
+    env.fake.addOrder({ id: "7900000001", shipmentId: "8900000001", status: "cancelled", lastUpdated: ago(1), items: [item("Z")] });
+    env.fake.addShipment("8900000001", { status: "cancelled", substatus: null });
+    await env.sync();
+
+    const it2 = await env.db.labelBatchItem.findFirstOrThrow({ where: { batchId: batch.id } });
+    expect(it2).toMatchObject({ status: "INVALIDATED", reservationActive: false, errorCode: "CANCELLED_AFTER_BATCH" });
+    expect((await env.db.labelBatch.findUniqueOrThrow({ where: { id: batch.id } })).errorSummary).toContain("revisar");
+    expect(await env.db.auditLog.count({ where: { action: "batch.shipment_invalidated", targetId: batch.id } })).toBe(1);
+  });
+});

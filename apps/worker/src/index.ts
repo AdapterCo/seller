@@ -19,6 +19,10 @@ import { join } from "node:path";
 import pino from "pino";
 import { purgeExpired } from "./processors/maintenance";
 import { dispatchSync, runSyncJob, type JobQueue } from "./processors/sync";
+import { recoverBatches, runGenerateJob, type BatchJobQueue } from "./processors/batches";
+import { purgeExpiredFiles } from "@adapter/expedition";
+import { LocalStorage } from "@adapter/storage";
+import type { GenerateBatchJob } from "@adapter/shared/queues";
 
 export const HEARTBEAT_FILE = join(tmpdir(), "adapter-seller-worker.heartbeat");
 
@@ -47,10 +51,21 @@ async function main() {
     { pattern: "15 */1 * * *", tz: env.TZ },
     { name: JOBS.purgeExpired, opts: { removeOnComplete: 50, removeOnFail: 100 } },
   );
+  const storage = new LocalStorage(env.STORAGE_PATH);
+  await maintenance.upsertJobScheduler(
+    JOBS.purgeFiles,
+    { pattern: "45 */1 * * *", tz: env.TZ },
+    { name: JOBS.purgeFiles, opts: { removeOnComplete: 50, removeOnFail: 100 } },
+  );
   const workers: Worker[] = [
     new Worker(
       QUEUES.maintenance,
       async (job) => {
+        if (job.name === JOBS.purgeFiles) {
+          const files = await purgeExpiredFiles(db, storage);
+          log.info({ job: job.name, ...files }, "retenção de arquivos concluída");
+          return files;
+        }
         if (job.name !== JOBS.purgeExpired) throw new Error(`job desconhecido: ${job.name}`);
         const result = await purgeExpired(db);
         log.info({ job: job.name, ...result }, "limpeza concluída");
@@ -61,6 +76,7 @@ async function main() {
   ];
 
   const syncQueue = new Queue(QUEUES.sync, queueOpts);
+  const batchQueues: Queue[] = [];
   if (mlConfigured(env)) {
     const http = new MlHttpClient({ baseUrl: env.ML_API_URL });
     const tokens = new TokenService(db, parseKeyRing(env.TOKEN_ENCRYPTION_KEY), http, {
@@ -103,6 +119,38 @@ async function main() {
         { ...queueOpts, concurrency: env.WORKER_CONCURRENCY },
       ),
     );
+
+    const batchQueue = new Queue(QUEUES.batches, queueOpts);
+    batchQueues.push(batchQueue);
+    await batchQueue.upsertJobScheduler(JOBS.batchRecovery, { every: 120_000 }, { name: JOBS.batchRecovery, opts: { removeOnComplete: 20, removeOnFail: 50 } });
+    const generateDeps = {
+      db,
+      storage,
+      api: deps.api,
+      tokens,
+      workerId,
+      config: {
+        fetchMode: env.LABEL_FETCH_MODE,
+        chunkSize: env.LABEL_BATCH_MAX_IDS,
+        retentionDays: env.FILE_RETENTION_DAYS,
+        volumeMaxBytes: Math.floor(env.LABEL_PDF_VOLUME_MAX_MB * 1024 * 1024),
+      },
+    };
+    workers.push(
+      new Worker(
+        QUEUES.batches,
+        async (job) => {
+          if (job.name === JOBS.batchRecovery) return { requeued: await recoverBatches(db, batchQueue as unknown as BatchJobQueue) };
+          if (job.name === JOBS.generateBatch) {
+            const outcome = await runGenerateJob(generateDeps, job.data as GenerateBatchJob);
+            log.info({ batchId: (job.data as GenerateBatchJob).batchId, ...outcome }, "lote processado");
+            return outcome;
+          }
+          throw new Error(`job desconhecido: ${job.name}`);
+        },
+        { ...queueOpts, concurrency: 1 },
+      ),
+    );
   } else {
     // Sem credenciais: remove agendadores de execuções anteriores e não processa sync.
     await syncQueue.removeJobScheduler(JOBS.syncDispatch);
@@ -131,6 +179,7 @@ async function main() {
       await Promise.all(workers.map((w) => w.close()));
       await maintenance.close();
       await syncQueue.close();
+      await Promise.all(batchQueues.map((q) => q.close()));
       await connection.quit();
       await db.$disconnect();
     } finally {

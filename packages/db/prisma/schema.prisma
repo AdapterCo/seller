@@ -456,6 +456,8 @@ model LabelBatch {
   id             String      @id @default(uuid(7)) @db.Uuid
   tenantId       String      @map("tenant_id") @db.Uuid
   accountId      String      @map("account_id") @db.Uuid
+  /// Número sequencial do lote na organização.
+  number         Int?
   kind           BatchKind   @default(NORMAL)
   status         BatchStatus @default(PENDING)
   idempotencyKey String      @map("idempotency_key")
@@ -480,6 +482,7 @@ model LabelBatch {
   outbox  OutboxMessage[]
 
   @@unique([tenantId, idempotencyKey])
+  @@unique([tenantId, number])
   @@unique([id, tenantId])
   @@index([tenantId, createdAt])
   @@index([status, leaseExpiresAt])
@@ -501,6 +504,11 @@ model LabelBatchItem {
   errorMessage      String?         @map("error_message")
   pageStart         Int?            @map("page_start")
   pageCount         Int?            @map("page_count")
+  /// Etiqueta individual oficial deste envio no storage privado.
+  labelStorageKey   String?         @map("label_storage_key")
+  labelSha256       String?         @map("label_sha256")
+  labelPages        Int?            @map("label_pages")
+  labelExpiresAt    DateTime?       @map("label_expires_at") @db.Timestamptz(3)
   /// Snapshot de itens para separação (SKU, título, quantidade, refs). Sem dados de comprador.
   snapshot          Json            @default("{}")
   createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)

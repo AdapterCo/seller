@@ -33,7 +33,7 @@ export interface TestContext {
 
 export async function createTestApp(
   overrides: Record<string, string> = {},
-  extra: Pick<AppDeps, "mlFetch" | "syncQueue"> = {},
+  extra: Pick<AppDeps, "mlFetch" | "syncQueue" | "batchQueue" | "storage"> = {},
 ): Promise<TestContext> {
   const config = testConfig(overrides);
   const db = createPrisma({ connectionString: config.env.DATABASE_URL, maxConnections: 5 });

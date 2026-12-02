@@ -6,19 +6,23 @@
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=../../.env src/index.ts",
     "start": "node dist/index.js",
-    "build": "node ../../infra/scripts/bundle.mjs src/index.ts src/cli/sync-once.ts",
+    "build": "node ../../infra/scripts/bundle.mjs src/index.ts src/cli/sync-once.ts src/cli/batches-once.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "sync:once": "tsx --env-file-if-exists=../../.env src/cli/sync-once.ts"
+    "sync:once": "tsx --env-file-if-exists=../../.env src/cli/sync-once.ts",
+    "batches:once": "tsx --env-file-if-exists=../../.env src/cli/batches-once.ts"
   },
   "dependencies": {
     "@adapter/db": "workspace:*",
+    "@adapter/expedition": "workspace:*",
     "@adapter/mercadolivre": "workspace:*",
     "@adapter/shared": "workspace:*",
+    "@adapter/storage": "workspace:*",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "bullmq": "5.81.6",
     "ioredis": "5.11.1",
+    "pdf-lib": "1.17.1",
     "pino": "10.4.0",
     "zod": "4.6.7"
   },

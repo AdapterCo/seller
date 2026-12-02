@@ -38,6 +38,8 @@ export interface RequestOptions {
   query?: Record<string, string | number | undefined>;
   form?: Record<string, string | undefined>;
   headers?: Record<string, string>;
+  /** Resposta binária (ex.: PDF): valida Content-Type e tamanho máximo. */
+  binary?: { contentType: string; maxBytes: number };
 }
 
 const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -103,6 +105,22 @@ export class MlHttpClient {
           continue;
         }
         throw new MlApiError(0, code, safePath, true);
+      }
+
+      if (res.ok && req.binary) {
+        const type = (res.headers.get("content-type") ?? "").toLowerCase();
+        if (!type.startsWith(req.binary.contentType)) {
+          await res.body?.cancel();
+          throw new MlApiError(res.status, "INVALID_CONTENT_TYPE", safePath, false);
+        }
+        const declared = Number(res.headers.get("content-length") ?? 0);
+        if (declared > req.binary.maxBytes) {
+          await res.body?.cancel();
+          throw new MlApiError(res.status, "RESPONSE_TOO_LARGE", safePath, false);
+        }
+        const buf = Buffer.from(await res.arrayBuffer());
+        if (buf.byteLength > req.binary.maxBytes) throw new MlApiError(res.status, "RESPONSE_TOO_LARGE", safePath, false);
+        return buf;
       }
 
       const text = await res.text();

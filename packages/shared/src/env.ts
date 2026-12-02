@@ -46,6 +46,17 @@ const mlSchema = z.object({
   INITIAL_IMPORT_DAYS: z.coerce.number().int().min(1).max(60).default(7),
 });
 
+/** Etiquetas e arquivos privados. */
+const filesSchema = z.object({
+  STORAGE_PATH: z.string().min(1).default("./storage"),
+  FILE_RETENTION_DAYS: z.coerce.number().int().min(1).max(90).default(7),
+  /** individual: 1 envio por chamada (padrão, rastreável). chunk: blocos validados por página. */
+  LABEL_FETCH_MODE: z.enum(["individual", "chunk"]).default("individual"),
+  /** Limite documentado: 50 IDs por chamada de /shipment_labels. */
+  LABEL_BATCH_MAX_IDS: z.coerce.number().int().min(1).max(50).default(50),
+  LABEL_PDF_VOLUME_MAX_MB: z.coerce.number().min(1).max(100).default(15),
+});
+
 function checkMl(env: z.infer<typeof mlSchema>, ctx: z.RefinementCtx) {
   const set = [env.ML_CLIENT_ID, env.ML_CLIENT_SECRET, env.ML_REDIRECT_URI].filter(Boolean).length;
   if (set !== 0 && set !== 3) {
@@ -59,6 +70,7 @@ export function mlConfigured(env: { ML_CLIENT_ID?: string; ML_CLIENT_SECRET?: st
 
 export const apiEnvSchema = baseSchema
   .extend(mlSchema.shape)
+  .extend(filesSchema.shape)
   .extend({
     APP_URL: z.url(),
     API_HOST: z.string().default("0.0.0.0"),
@@ -97,6 +109,7 @@ export type ApiEnv = z.infer<typeof apiEnvSchema>;
 
 export const workerEnvSchema = baseSchema
   .extend(mlSchema.shape)
+  .extend(filesSchema.shape)
   .extend({
     REDIS_URL: z.string().refine((v) => /^rediss?:\/\//.test(v), "deve ser uma URL redis://"),
     TOKEN_ENCRYPTION_KEY: tokenKey,
@@ -109,6 +122,7 @@ export type WorkerEnv = z.infer<typeof workerEnvSchema>;
 /** CLI de sincronização avulsa: não depende de Redis. */
 export const syncCliEnvSchema = baseSchema
   .extend(mlSchema.shape)
+  .extend(filesSchema.shape)
   .extend({ TOKEN_ENCRYPTION_KEY: tokenKey })
   .superRefine(checkMl);
 

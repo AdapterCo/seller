@@ -34,10 +34,11 @@ export interface RequestOptions {
   signal?: AbortSignal;
   /** Não dispara o handler global de 401 (ex.: verificação inicial de sessão, login). */
   silent401?: boolean;
+  headers?: Record<string, string>;
 }
 
 export async function api<T>(method: Method, path: string, opts: RequestOptions = {}): Promise<T> {
-  const headers: Record<string, string> = { Accept: "application/json" };
+  const headers: Record<string, string> = { Accept: "application/json", ...opts.headers };
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
   if (method !== "GET" && csrfToken) headers["X-CSRF-Token"] = csrfToken;
 
@@ -193,6 +194,65 @@ export const LABEL_STATE_LABEL: Record<LabelState, string> = {
 export function formatMoney(value: string, currency = "BRL"): string {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency }).format(Number(value));
 }
+
+export type BatchStatus = "PENDING" | "PROCESSING" | "READY" | "PARTIAL" | "FAILED" | "INVALIDATED";
+
+export interface BatchSummary {
+  id: string;
+  number: number | null;
+  kind: "NORMAL" | "REPRINT";
+  status: BatchStatus;
+  accountId: string;
+  accountName: string;
+  shipmentCount: number;
+  counts: { pending: number; generated: number; failed: number; invalidated: number };
+  errorSummary: string | null;
+  reprintOfId: string | null;
+  reprintReason: string | null;
+  createdByName: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+export interface BatchDetail extends BatchSummary {
+  items: {
+    shipmentId: string;
+    shipmentExternalId: string;
+    position: number;
+    status: "PENDING" | "GENERATED" | "FAILED" | "INVALIDATED";
+    errorCode: string | null;
+    errorMessage: string | null;
+    pageStart: number | null;
+    pageCount: number | null;
+    printStatus: "NOT_CONFIRMED" | "CONFIRMED";
+    orderExternalIds: string[];
+    units: number;
+  }[];
+  files: { id: string; kind: string; fileName: string; bytes: number; pages: number | null; volume: number | null; expiresAt: string | null; available: boolean; canDownload: boolean }[];
+}
+
+export interface ShipmentRow extends ShipmentSummary {
+  accountId: string;
+  orderExternalIds: string[];
+  updatedAt: string;
+}
+
+export const BATCH_STATUS_LABEL: Record<BatchStatus, string> = {
+  PENDING: "Na fila",
+  PROCESSING: "Gerando",
+  READY: "Pronto",
+  PARTIAL: "Parcial",
+  FAILED: "Falhou",
+  INVALIDATED: "Invalidado",
+};
+
+export const FILE_KIND_LABEL: Record<string, string> = {
+  LABELS_PDF: "Etiquetas (PDF)",
+  PICKING_PDF: "Lista de separação (PDF)",
+  PICKING_CSV: "Lista de separação (CSV)",
+};
+
+export const fileUrl = (id: string) => `/api/v1/files/${id}/download`;
 
 export const ROLE_LABEL: Record<Role, string> = {
   OWNER: "Administrador (OWNER)",

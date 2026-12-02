@@ -4,6 +4,7 @@ export const QUEUE_PREFIX = "adapter-seller";
 export const QUEUES = {
   maintenance: "maintenance",
   sync: "sync",
+  batches: "batches",
 } as const;
 
 export const JOBS = {
@@ -13,7 +14,19 @@ export const JOBS = {
   /** Agendador diário: enfileira reconciliação de cada conta ativa. */
   reconcileDispatch: "reconcile-dispatch",
   syncAccount: "sync-account",
+  generateBatch: "generate-batch",
+  /** Agendador: reenfileira lotes pendentes/abandonados (lease expirado). */
+  batchRecovery: "batch-recovery",
+  /** Agendador: retenção de arquivos expirados. */
+  purgeFiles: "purge-files",
 } as const;
+
+export interface GenerateBatchJob {
+  tenantId: string;
+  batchId: string;
+}
+
+export const batchJobId = (batchId: string) => `batch-${batchId}`;
 
 export interface SyncAccountJob {
   tenantId: string;

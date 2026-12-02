@@ -159,6 +159,8 @@ export class FakeMercadoLivre {
       return this.reply(200, { results: matching.slice(offset, offset + limit), paging: { total: num(matching.length), offset, limit } });
     }
 
+    if (url.pathname === "/shipment_labels") return this.labels(url.searchParams);
+
     const orderMatch = /^\/orders\/(\d+)$/.exec(url.pathname);
     if (orderMatch) {
       const o = this.orders.get(orderMatch[1]!);
@@ -174,6 +176,44 @@ export class FakeMercadoLivre {
 
     return this.reply(404, { error: "not_found" });
   };
+
+  /** IDs cujo download de etiqueta falha com 500 (simula falha parcial). */
+  labelFailIds = new Set<string>();
+  /** Adiciona uma página extra por envio (simula nota fiscal no mesmo PDF). */
+  labelExtraPage = false;
+  /** Corpo fixo (ex.: PDF corrompido) para o download individual de um envio. */
+  labelOverride = new Map<string, Buffer>();
+
+  private async labels(params: URLSearchParams) {
+    const ids = (params.get("shipment_ids") ?? "").split(",").filter(Boolean);
+    if (params.get("response_type") !== "pdf") return this.reply(400, { error: "response_type" });
+    if (ids.length === 0 || ids.length > 50) return this.reply(400, { error: "shipment_ids" });
+    const override = ids.length === 1 ? this.labelOverride.get(ids[0]!) : undefined;
+    if (override) return new Response(override, { status: 200, headers: { "content-type": "application/pdf" } });
+    for (const id of ids) {
+      if (this.labelFailIds.has(id)) return this.reply(500, { error: "fixture_label_failure" });
+      const s = this.shipments.get(id);
+      if (!s) return this.reply(404, { error: "not_found" });
+      if (s.logistic.type === "fulfillment") return this.reply(400, { error: "invalid_shipment_ff_public" });
+      if (s.status !== "ready_to_ship" || !["ready_to_print", "printed"].includes(String(s.substatus))) {
+        return this.reply(400, { error: "not_printable_status" });
+      }
+    }
+    const { PDFDocument, StandardFonts } = await import("pdf-lib");
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    // 10 x 15 cm (283,46 x 425,2 pt), como a etiqueta oficial.
+    for (const id of ids) {
+      const page = doc.addPage([283.46, 425.2]);
+      page.drawText(`ETIQUETA FICTICIA ${id}`, { x: 20, y: 380, size: 12, font });
+      page.drawRectangle({ x: 20, y: 200, width: 240, height: 60 });
+      if (this.labelExtraPage) doc.addPage([283.46, 425.2]).drawText(`NF FICTICIA ${id}`, { x: 20, y: 380, size: 12, font });
+      const s = this.shipments.get(id)!;
+      s.substatus = "printed";
+    }
+    const bytes = await doc.save();
+    return new Response(Buffer.from(bytes), { status: 200, headers: { "content-type": "application/pdf" } });
+  }
 
   private async token(form: URLSearchParams) {
     const grant = form.get("grant_type");

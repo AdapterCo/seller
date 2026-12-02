@@ -25,6 +25,12 @@ x-app-env: &app-env
   ML_USE_PKCE: ${ML_USE_PKCE:-true}
   POLL_INTERVAL_SECONDS: ${POLL_INTERVAL_SECONDS:-120}
   INITIAL_IMPORT_DAYS: ${INITIAL_IMPORT_DAYS:-7}
+  # Arquivos privados (volume "storage" montado em api e worker)
+  STORAGE_PATH: /var/lib/adapter-seller/storage
+  FILE_RETENTION_DAYS: ${FILE_RETENTION_DAYS:-7}
+  LABEL_FETCH_MODE: ${LABEL_FETCH_MODE:-individual}
+  LABEL_BATCH_MAX_IDS: ${LABEL_BATCH_MAX_IDS:-50}
+  LABEL_PDF_VOLUME_MAX_MB: ${LABEL_PDF_VOLUME_MAX_MB:-15}
 
 x-hardening: &hardening
   restart: unless-stopped

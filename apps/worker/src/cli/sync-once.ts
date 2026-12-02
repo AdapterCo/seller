@@ -62,5 +62,6 @@ async function main() {
 
 main().catch((err: unknown) => {
   console.error("Falha:", err instanceof Error ? err.name : err);
-  process.exit(1);
+  // exitCode (e não exit): deixa conexões fecharem — evita assert do libuv no Windows.
+  process.exitCode = 1;
 });

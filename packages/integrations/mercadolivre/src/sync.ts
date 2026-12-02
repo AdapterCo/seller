@@ -237,6 +237,29 @@ export async function syncAccount(
       // Estados geridos por lotes (etapa 3) só mudam se o envio for invalidado.
       const managed = saved.labelState === "RESERVED" || saved.labelState === "GENERATED" || saved.labelState === "FAILED";
       const nextState = ev.state === "INVALIDATED" ? "INVALIDATED" : managed ? saved.labelState : ev.state;
+      if (nextState === "INVALIDATED" && saved.labelState !== "INVALIDATED") {
+        // Cancelamento posterior: invalida o envio nos lotes, libera a reserva e sinaliza o
+        // lote para revisão (não deve ser enviado/impresso sem conferência).
+        const affected = await tx.labelBatchItem.findMany({
+          where: { tenantId, shipmentId: saved.id, status: { in: ["PENDING", "GENERATED", "FAILED"] } },
+          select: { id: true, batchId: true },
+        });
+        if (affected.length) {
+          await tx.labelBatchItem.updateMany({
+            where: { id: { in: affected.map((a) => a.id) } },
+            data: { status: "INVALIDATED", reservationActive: false, errorCode: "CANCELLED_AFTER_BATCH", errorMessage: ev.reason },
+          });
+          for (const batchId of new Set(affected.map((a) => a.batchId))) {
+            await tx.labelBatch.update({
+              where: { id: batchId },
+              data: { errorSummary: `Envio ${externalId} cancelado após inclusão no lote — revisar antes de imprimir/enviar` },
+            });
+            await tx.auditLog.create({
+              data: { tenantId, action: "batch.shipment_invalidated", targetType: "label_batch", targetId: batchId, metadata: { shipmentExternalId: externalId } },
+            });
+          }
+        }
+      }
       await tx.shipment.update({
         where: { id: saved.id },
         data: {

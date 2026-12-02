@@ -5,12 +5,14 @@ import { ROLE_LABEL } from "../services/api";
 import { useAuth } from "../services/auth";
 
 /**
- * Navegação: apenas módulos já implementados aparecem. Os demais (Dashboard, Expedição,
- * Lotes, Relatórios, WhatsApp, Agendamentos) entram nas próximas
+ * Navegação: apenas módulos já implementados aparecem. Os demais (Dashboard, Relatórios,
+ * WhatsApp, Agendamentos) entram nas próximas
  * etapas — ver docs/etapas.md. Não há itens de menu sem funcionamento.
  */
 const NAV = [
   { to: "/vendas", label: "Vendas", permission: "sales:read" },
+  { to: "/expedicao", label: "Expedição", permission: "sales:read" },
+  { to: "/lotes", label: "Lotes", permission: "sales:read" },
   { to: "/contas", label: "Contas", permission: "sales:read" },
   { to: "/configuracoes", label: "Configurações", permission: null },
   { to: "/auditoria", label: "Auditoria", permission: "audit:read" },

@@ -55,6 +55,22 @@ export class MlApi {
     return mapOrder(await this.http.request("GET", `/orders/${encodeURIComponent(orderId)}`, { token }));
   }
 
+  /**
+   * GET /shipment_labels?shipment_ids=…&response_type=pdf — etiqueta oficial em PDF.
+   * Contrato (mercado-envios-2, 01/12/2026): no máximo 50 IDs por chamada; erros 400
+   * not_printable_status / invalid_shipment_ff_public / invalid_shipment_mode / shipment_ids.
+   * A associação página↔envio NÃO é documentada (e no Brasil o PDF pode conter notas fiscais).
+   */
+  async getLabelsPdf(token: string, shipmentIds: string[], maxBytes = 20 * 1024 * 1024): Promise<Buffer> {
+    if (shipmentIds.length === 0 || shipmentIds.length > 50) throw new Error("getLabelsPdf: entre 1 e 50 IDs");
+    if (!shipmentIds.every((id) => /^\d{1,30}$/.test(id))) throw new Error("getLabelsPdf: ID de envio inválido");
+    return (await this.http.request("GET", "/shipment_labels", {
+      token,
+      query: { shipment_ids: shipmentIds.join(","), response_type: "pdf" },
+      binary: { contentType: "application/pdf", maxBytes },
+    })) as Buffer;
+  }
+
   async getShipment(token: string, shipmentId: string): Promise<NormalizedShipment> {
     return mapShipment(
       await this.http.request("GET", `/shipments/${encodeURIComponent(shipmentId)}`, {

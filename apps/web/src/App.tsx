@@ -5,6 +5,9 @@ import { Alert, Button, Loading } from "./components/ui";
 import { AcceptInvitePage } from "./pages/AcceptInvite";
 import { AccountsPage } from "./pages/Accounts";
 import { AuditPage } from "./pages/Audit";
+import { BatchDetailPage } from "./pages/BatchDetail";
+import { BatchesPage } from "./pages/Batches";
+import { ExpeditionPage } from "./pages/Expedition";
 import { LoginPage } from "./pages/Login";
 import { SalesPage } from "./pages/Sales";
 import { SettingsPage } from "./pages/Settings";
@@ -61,6 +64,9 @@ export function App() {
       >
         <Route index element={<Navigate to="/vendas" replace />} />
         <Route path="/vendas" element={<SalesPage />} />
+        <Route path="/expedicao" element={<ExpeditionPage />} />
+        <Route path="/lotes" element={<BatchesPage />} />
+        <Route path="/lotes/:batchId" element={<BatchDetailPage />} />
         <Route path="/contas" element={<AccountsPage />} />
         <Route path="/configuracoes" element={<SettingsPage />} />
         <Route
