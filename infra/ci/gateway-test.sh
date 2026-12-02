@@ -18,7 +18,8 @@ echo "→ o gateway inicia mesmo com o Adapter Seller parado"
 docker compose stop adapter-seller-web
 docker run -d --name gateway --network proxy_network -p 127.0.0.1:80:80 -p 127.0.0.1:443:443 \
   -v "$PWD/infra/nginx/seller-gateway.conf:/etc/nginx/conf.d/seller.conf:ro" \
-  -v "$RUNNER_TEMP/00-cloudflare.conf:/etc/nginx/conf.d/00-cloudflare.conf:ro" \n  -v "$certs:/etc/nginx/certs:ro" nginx:1.26-alpine
+  -v "$RUNNER_TEMP/00-cloudflare.conf:/etc/nginx/conf.d/00-cloudflare.conf:ro" \
+  -v "$certs:/etc/nginx/certs:ro" nginx:1.26-alpine
 sleep 3
 docker exec gateway nginx -t
 curl -fsS http://127.0.0.1/ >/dev/null
@@ -47,9 +48,11 @@ n=$(echo "select count(*) from audit_logs where ip like '203.0.113.7%'" | docker
 test "$n" = 0
 
 echo "→ IP real vindo da Cloudflare é registrado; acesso direto é recusado"
-curl -fsSk -o /dev/null "${r[@]}" -H 'CF-Connecting-IP: 203.0.113.9' -H "Origin: $SMOKE_ORIGIN" \n  -H 'content-type: application/json' -d "{\"email\":\"$SMOKE_EMAIL\",\"password\":\"$SMOKE_PASSWORD\"}" "https://$h/api/v1/auth/login"
+curl -fsSk -o /dev/null "${r[@]}" -H 'CF-Connecting-IP: 203.0.113.9' -H "Origin: $SMOKE_ORIGIN" \
+  -H 'content-type: application/json' -d "{\"email\":\"$SMOKE_EMAIL\",\"password\":\"$SMOKE_PASSWORD\"}" "https://$h/api/v1/auth/login"
 n=$(echo "select count(*) from audit_logs where ip like '203.0.113.9%'" | docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At')
 test "$n" -ge 1
+docker exec gateway curl --version >/dev/null
 if docker exec gateway curl -sk -o /dev/null --resolve "$h:443:127.0.0.1" "https://$h/"; then
   echo "acesso direto aceito"
   exit 1
