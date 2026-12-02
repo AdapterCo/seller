@@ -29,8 +29,10 @@ rede desviam tráfego entre projetos.
    do contêiner (a mudança se perde).
 4. `nginx -t` antes de recarregar. O gateway atende outros sites.
 
-IP do visitante: o histórico usa o `$remote_addr` do gateway. Ele só será o do visitante se o gateway já
-reconhecer os IPs da Cloudflare (`real_ip`); caso contrário aparece o da Cloudflare. Pendente conferir.
+IP do visitante: conferido, o gateway já reconhece os IPs da Cloudflare (`CF-Connecting-IP`), então
+`TRUST_PROXY=2` registra o IP real. O gateway carrega `/etc/nginx/conf.d/*.conf` e já hospeda outro
+projeto em `pixelvec.conf`. Pendente: origem desse arquivo, conteúdo de `cloudflare-origin-only.conf`
+(restrição de acesso a replicar no nosso site) e domínios cobertos por `origin.pem`.
 
 ## Instalação
 
