@@ -92,7 +92,7 @@ export function BatchDetailPage() {
   return (
     <div className="page page-wide">
       <p className="small">
-        <Link to="/lotes">← Lotes</Link>
+        <Link to="/lotes">Voltar para Lotes</Link>
       </p>
       <h1>
         Lote {batch.number ?? batch.id.slice(0, 8)} {batch.kind === "REPRINT" ? <span className="badge">reimpressão</span> : null}
@@ -114,14 +114,14 @@ export function BatchDetailPage() {
           <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={batch.shipmentCount} aria-valuenow={done}>
             <div className="progress-bar" style={{ width: `${(done / Math.max(1, batch.shipmentCount)) * 100}%` }} />
             <span className="small muted">
-              {done} de {batch.shipmentCount} processados — atualizando automaticamente
+              {done} de {batch.shipmentCount} processados. Atualiza sozinho.
             </span>
           </div>
         ) : null}
         <p className="muted small">
           Criado em {formatDateTime(batch.createdAt, me?.tenant.timezone)}
           {batch.createdByName ? ` por ${batch.createdByName}` : ""}
-          {batch.finishedAt ? ` · concluído em ${formatDateTime(batch.finishedAt, me?.tenant.timezone)}` : ""}
+          {batch.finishedAt ? `, concluído em ${formatDateTime(batch.finishedAt, me?.tenant.timezone)}` : ""}
         </p>
         <div className="form-actions">
           {files.map((f) =>

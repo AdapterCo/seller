@@ -16,7 +16,7 @@ export function DayBars({ data, label = "Pedidos por dia" }: { data: DaySeries[]
       <div className="daybars-tooltip" aria-live="polite">
         {active ? (
           <>
-            <strong>{shortDay(active.day)}</strong> · {active.orders} pedidos · {active.units} un. · {formatMoneyList(active.gross)}
+            <strong>{shortDay(active.day)}</strong>: {active.orders} pedidos, {active.units} un., {formatMoneyList(active.gross)}
           </>
         ) : (
           <span className="muted">Passe o mouse sobre um dia para ver os valores</span>

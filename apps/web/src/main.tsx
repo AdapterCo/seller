@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router";
 import { App } from "./App";
 import { APP_NAME } from "./branding";
 import { AuthProvider } from "./services/auth";
+import "@fontsource-variable/archivo/wdth.css";
 import "./styles.css";
 
 document.title = APP_NAME;

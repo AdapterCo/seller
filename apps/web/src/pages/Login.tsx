@@ -34,6 +34,7 @@ export function LoginPage() {
   return (
     <div className="auth-page">
       <form className="auth-card" onSubmit={onSubmit} noValidate>
+        <img src="/favicon.svg" alt="" width="44" height="44" />
         <h1>{APP_NAME}</h1>
         <p className="muted">Central de vendas e expedição</p>
         {error ? <Alert>{error}</Alert> : null}

@@ -65,6 +65,7 @@ export function AcceptInvitePage() {
   return (
     <div className="auth-page">
       <div className="auth-card">
+        <img src="/favicon.svg" alt="" width="44" height="44" />
         <h1>{APP_NAME}</h1>
         {loadError ? (
           <Alert>{loadError}</Alert>

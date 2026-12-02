@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { DayBars } from "../components/DayBars";
-import { Alert, Button, Card, Empty, Field, Loading, SelectField, formatDateTime } from "../components/ui";
+import { Alert, Button, Card, Empty, Field, Figures, Loading, SelectField, Toolbar, formatDateTime } from "../components/ui";
 import {
   api,
   fileUrl,
@@ -105,7 +105,7 @@ export function ReportsPage() {
   return (
     <div className="page page-wide">
       <h1>Relatórios</h1>
-      <Card>
+      <Toolbar>
         <form className="form-grid" onSubmit={apply}>
           <SelectField id="r-account" label="Conta" value={draft.accountId} onChange={(e) => setDraft({ ...draft, accountId: e.target.value })}>
             <option value="">Todas</option>
@@ -135,34 +135,28 @@ export function ReportsPage() {
           Período pela data de criação do pedido, no fuso da organização ({tz}); máximo de 366 dias. Inclui vendas Full. Faturamento bruto é a soma do valor dos pedidos
           válidos, sem descontar tarifas, frete, impostos ou devoluções — não é lucro.
         </p>
-      </Card>
+      </Toolbar>
 
       {error ? <Alert>{error}</Alert> : null}
       {loading && !r ? <Loading /> : null}
 
       {r ? (
         <>
-          <div className="stats" aria-label="Resumo do período">
-            {(
-              [
-                ["Pedidos válidos", r.orders],
-                ["Unidades", r.units],
-                ["Produtos distintos", r.distinctProducts],
-                ["Faturamento bruto", formatMoneyList(r.gross)],
-                ["Cancelados", r.cancelled],
-                ["Aguardando pagamento", r.awaitingPayment],
-                ["Pedidos Full", r.fullOrders],
-                ["Etiquetas disponíveis", r.labels.available],
-                ["Etiquetas pendentes", r.labels.waiting],
-                ["Etiquetas impressas", r.labels.printConfirmed],
-              ] as const
-            ).map(([label, value]) => (
-              <div className="stat" key={label}>
-                <span className="stat-value">{value}</span>
-                <span className="stat-label">{label}</span>
-              </div>
-            ))}
-          </div>
+          <Figures
+            label="Vendas do período"
+            items={[
+              ["Faturamento bruto", formatMoneyList(r.gross)],
+              ["Pedidos válidos", r.orders],
+              ["Unidades", r.units],
+              ["Produtos distintos", r.distinctProducts],
+              ["Aguardando pagamento", r.awaitingPayment],
+              ["Cancelados", r.cancelled],
+              ["Pedidos Full", r.fullOrders],
+            ]}
+          />
+          <p className="muted small note">
+            Etiquetas: {r.labels.available} disponíveis, {r.labels.waiting} pendentes, {r.labels.printConfirmed} impressas.
+          </p>
 
           <Card title="Exportar CSV">
             <p className="muted small">Arquivo privado (download autenticado), expira pela política de retenção. Abre no Excel (separador “;”). Não contém dados de compradores.</p>

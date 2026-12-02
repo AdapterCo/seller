@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { Alert, Button, Card, Empty, Loading, SelectField } from "../components/ui";
+import { Alert, Button, Card, Empty, Loading, SelectField, ShippingLabel } from "../components/ui";
 import { api, type MarketplaceAccount, type ShipmentRow } from "../services/api";
 import { useAuth } from "../services/auth";
 
@@ -104,66 +104,58 @@ export function ExpeditionPage() {
     }
   }
 
-  const cards = useMemo(
-    () =>
-      summary
-        ? [
-            ["Etiquetas disponíveis", summary.eligible],
-            ["Aguardando liberação", summary.waiting],
-            ["Em lote (gerando)", summary.reserved],
-            ["Geradas", summary.generated],
-            ["Impressão confirmada", summary.printConfirmed],
-            ["Com falha", summary.failed],
-          ]
-        : [],
-    [summary],
-  );
-
   const canOperate = can("shipping:operate");
 
   return (
     <div className="page page-wide">
-      <h1>Expedição</h1>
+      <header className="page-head">
+        <h1>Expedição</h1>
+        {accounts && accounts.length > 1 ? (
+          <div className="page-filters">
+            <SelectField id="exp-account" label="Conta" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+              {accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.nickname ?? a.sellerId}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+        ) : null}
+      </header>
       {accounts && accounts.length === 0 ? (
         <Alert kind="info">
           Nenhuma conta ativa. <Link to="/contas">Conectar conta</Link>
         </Alert>
       ) : null}
-      {accounts && accounts.length > 1 ? (
-        <Card>
-          <SelectField id="exp-account" label="Conta" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.nickname ?? a.sellerId}
-              </option>
-            ))}
-          </SelectField>
-        </Card>
-      ) : null}
       {error ? <Alert>{error}</Alert> : null}
       {summary ? (
-        <div className="stats">
-          {cards.map(([label, value]) => (
-            <div key={label} className="stat">
-              <span className="stat-value">{value}</span>
-              <span className="stat-label">{label}</span>
-            </div>
-          ))}
-        </div>
+        <ShippingLabel
+          label="Situação das etiquetas desta conta"
+          main={{ name: summary.eligible === 1 ? "etiqueta pronta para lote" : "etiquetas prontas para lote", value: summary.eligible }}
+          action={
+            canOperate && eligible && eligible.length > 0 ? (
+              <Button loading={busy} onClick={() => void generate(false)}>
+                Gerar lote com todos ({eligible.length})
+              </Button>
+            ) : null
+          }
+          cells={[
+            { name: "Aguardando liberação", value: summary.waiting },
+            { name: "Em lote, gerando", value: summary.reserved },
+            { name: "Geradas", value: summary.generated },
+            { name: "Impressão confirmada", value: summary.printConfirmed },
+            { name: "Com falha", value: summary.failed, alert: summary.failed > 0 },
+          ]}
+        />
       ) : null}
 
       <Card
         title="Envios com etiqueta disponível"
         actions={
           canOperate && eligible && eligible.length > 0 ? (
-            <div className="form-actions">
-              <Button variant="secondary" loading={busy} disabled={selected.size === 0} onClick={() => void generate(true)}>
-                Gerar lote ({selected.size} selecionados)
-              </Button>
-              <Button loading={busy} onClick={() => void generate(false)}>
-                Gerar lote com todos ({eligible.length})
-              </Button>
-            </div>
+            <Button variant="secondary" loading={busy} disabled={selected.size === 0} onClick={() => void generate(true)}>
+              Gerar lote ({selected.size} selecionados)
+            </Button>
           ) : null
         }
       >

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Alert, Button, Card, Empty, Field, Loading, SelectField, formatDateTime } from "../components/ui";
+import { Alert, Button, Card, Empty, Field, Loading, SelectField, Toolbar, formatDateTime } from "../components/ui";
 import { api, type AuditItem } from "../services/api";
 import { useAuth } from "../services/auth";
 
@@ -121,7 +121,7 @@ export function AuditPage() {
   return (
     <div className="page page-wide">
       <h1>Auditoria</h1>
-      <Card>
+      <Toolbar>
         <form className="form-grid" onSubmit={apply}>
           <SelectField id="a-action" label="Evento" value={draft.action} onChange={(e) => setDraft({ ...draft, action: e.target.value })}>
             <option value="">Todos</option>
@@ -163,7 +163,7 @@ export function AuditPage() {
           </div>
         </form>
         <p className="muted small">Trilha retida por 365 dias (configurável). Telefones, tokens e dados de compradores nunca são registrados.</p>
-      </Card>
+      </Toolbar>
       <Card>
         {error ? <Alert>{error}</Alert> : null}
         {!items && !error ? <Loading /> : null}

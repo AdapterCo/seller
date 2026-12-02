@@ -11,6 +11,8 @@ export default defineConfig({
   },
   build: {
     sourcemap: false,
+    // A CSP só aceita fontes do próprio domínio (sem data:).
+    assetsInlineLimit: 0,
     target: "es2022",
   },
 });

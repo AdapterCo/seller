@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
-import { Alert, Button, Card, Empty, Field, Loading, SelectField, formatDateTime } from "../components/ui";
+import { Alert, Button, Card, Empty, Field, Loading, SelectField, Toolbar, formatDateTime } from "../components/ui";
 import {
   api,
   formatMoney,
@@ -76,7 +76,7 @@ export function SalesPage() {
           Nenhuma conta Mercado Livre conectada. <Link to="/contas">Conectar conta</Link>
         </Alert>
       ) : null}
-      <Card>
+      <Toolbar>
         <form className="form-grid" onSubmit={apply}>
           <SelectField id="f-account" label="Conta" value={draft.accountId} onChange={(e) => setDraft({ ...draft, accountId: e.target.value })}>
             <option value="">Todas</option>
@@ -104,7 +104,7 @@ export function SalesPage() {
           </div>
         </form>
         <p className="muted small">Período no fuso da organização ({tz}), pela data de criação do pedido.</p>
-      </Card>
+      </Toolbar>
       <Card>
         {error ? <Alert>{error}</Alert> : null}
         {!orders && !error ? <Loading /> : null}

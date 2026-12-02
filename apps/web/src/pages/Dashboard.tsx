@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { DayBars } from "../components/DayBars";
-import { Alert, Card, Empty, Loading, SelectField, formatDateTime } from "../components/ui";
+import { Alert, Card, Empty, Figures, Loading, SelectField, ShippingLabel, formatDateTime } from "../components/ui";
 import { api, BATCH_STATUS_LABEL, formatMoneyList, localDay, type DashboardSummary, type MarketplaceAccount } from "../services/api";
 import { useAuth } from "../services/auth";
+import { batchBadge } from "./Batches";
 
 const PERIODS = [
   { value: "0", label: "Hoje" },
@@ -32,7 +33,7 @@ export function DashboardPage() {
   useEffect(() => {
     api<{ items: MarketplaceAccount[] }>("GET", "/accounts")
       .then((r) => setAccounts(r.items))
-      .catch(() => setAccounts([]));
+      .catch(() => setAccounts(null)); // sem resposta não é o mesmo que nenhuma conta
   }, []);
 
   const load = useCallback(async () => {
@@ -52,45 +53,63 @@ export function DashboardPage() {
     return () => clearInterval(timer);
   }, [load]);
 
+  const empty = accounts?.length === 0;
   const s = data?.sales;
   const reconnect = data?.accounts.filter((a) => a.status === "RECONNECT_REQUIRED") ?? [];
   const syncErrors = data?.accounts.filter((a) => a.status === "ACTIVE" && a.lastErrorMessage) ?? [];
 
   return (
     <div className="page page-wide">
-      <h1>Dashboard</h1>
-      <Card>
-        <div className="form-grid">
-          <SelectField id="d-account" label="Conta" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-            <option value="">Todas</option>
-            {accounts?.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.nickname ?? a.sellerId}
-              </option>
-            ))}
-          </SelectField>
-          <SelectField id="d-period" label="Período" value={period} onChange={(e) => setPeriod(e.target.value)}>
-            {PERIODS.map((p) => (
-              <option key={p.value} value={p.value}>
-                {p.label}
-              </option>
-            ))}
-          </SelectField>
-        </div>
-        <p className="muted small">
-          Última sincronização: {data?.lastSyncAt ? formatDateTime(data.lastSyncAt, tz) : "nenhuma"} · Vendas pela data de criação do pedido, fuso {tz}. Atualiza a cada minuto.
-        </p>
-      </Card>
+      <header className="page-head">
+        <h1>Dashboard</h1>
+        {empty ? null : (
+          <div className="page-filters">
+            <SelectField id="d-account" label="Conta" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+              <option value="">Todas</option>
+              {accounts?.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.nickname ?? a.sellerId}
+                </option>
+              ))}
+            </SelectField>
+            <SelectField id="d-period" label="Período" value={period} onChange={(e) => setPeriod(e.target.value)}>
+              {PERIODS.map((p) => (
+                <option key={p.value} value={p.value}>
+                  {p.label}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+        )}
+      </header>
 
       {error ? <Alert>{error}</Alert> : null}
       {!data && !error ? <Loading /> : null}
-      {accounts && accounts.length === 0 ? (
-        <Alert kind="info">
-          Nenhuma conta Mercado Livre conectada. <Link to="/contas">Conectar conta</Link>
-        </Alert>
+      {empty ? (
+        <section className="start" aria-labelledby="start-title">
+          <h2 id="start-title">Conecte sua conta do Mercado Livre</h2>
+          <p>As vendas e as etiquetas aparecem aqui depois da conexão.</p>
+          <ol>
+            <li>
+              <strong>Conectar a conta</strong>
+              Você autoriza o acesso no site do Mercado Livre.
+            </li>
+            <li>
+              <strong>Importar as vendas</strong>
+              Pedidos e envios chegam sozinhos.
+            </li>
+            <li>
+              <strong>Gerar o primeiro lote</strong>
+              Etiquetas em PDF e lista de separação.
+            </li>
+          </ol>
+          <Link className="btn btn-primary" to="/contas">
+            Conectar conta
+          </Link>
+        </section>
       ) : null}
 
-      {data && s ? (
+      {data && s && !empty ? (
         <>
           {reconnect.length > 0 ? (
             <Alert>
@@ -113,47 +132,39 @@ export function DashboardPage() {
             </Alert>
           ) : null}
 
-          <div className="stats" aria-label="Vendas do período">
-            {(
-              [
-                ["Pedidos válidos", s.orders],
-                ["Unidades", s.units],
-                ["Faturamento bruto", formatMoneyList(s.gross)],
-                ["Cancelados", s.cancelled],
-                ["Aguardando pagamento", s.awaitingPayment],
-                ["Pedidos Full", s.fullOrders],
-              ] as const
-            ).map(([label, value]) => (
-              <div className="stat" key={label}>
-                <span className="stat-value">{value}</span>
-                <span className="stat-label">{label}</span>
-              </div>
-            ))}
-          </div>
-          <p className="muted small">Faturamento bruto = soma do valor dos pedidos válidos, sem descontar tarifas, frete ou impostos. Não é lucro.</p>
+          <ShippingLabel
+            label="Situação atual das etiquetas"
+            main={{ name: data.backlog.available === 1 ? "etiqueta pronta para lote" : "etiquetas prontas para lote", value: data.backlog.available }}
+            action={
+              data.backlog.available > 0 && can("shipping:operate") ? (
+                <Link className="btn btn-primary" to="/expedicao">
+                  Ir para a Expedição
+                </Link>
+              ) : null
+            }
+            cells={[
+              { name: "Aguardando liberação", value: data.backlog.waiting },
+              { name: "Em lote", value: data.backlog.reserved },
+              { name: "Sem impressão confirmada", value: data.backlog.generatedNotPrinted },
+              { name: "Com falha", value: data.backlog.failed, alert: data.backlog.failed > 0 },
+            ]}
+          />
 
-          <h2>Etiquetas agora</h2>
-          <div className="stats" aria-label="Situação atual das etiquetas">
-            {(
-              [
-                ["Disponíveis para lote", data.backlog.available],
-                ["Aguardando liberação", data.backlog.waiting],
-                ["Em lote", data.backlog.reserved],
-                ["Geradas sem impressão confirmada", data.backlog.generatedNotPrinted],
-                ["Com falha", data.backlog.failed],
-              ] as const
-            ).map(([label, value]) => (
-              <div className="stat" key={label}>
-                <span className="stat-value">{value}</span>
-                <span className="stat-label">{label}</span>
-              </div>
-            ))}
-          </div>
-          {data.backlog.available > 0 && can("shipping:operate") ? (
-            <p>
-              <Link to="/expedicao">Gerar lote com {data.backlog.available} etiqueta(s) disponível(is) →</Link>
-            </p>
-          ) : null}
+          <Figures
+            label="Vendas do período"
+            items={[
+              ["Faturamento bruto", formatMoneyList(s.gross)],
+              ["Pedidos válidos", s.orders],
+              ["Unidades", s.units],
+              ["Aguardando pagamento", s.awaitingPayment],
+              ["Cancelados", s.cancelled],
+              ["Pedidos Full", s.fullOrders],
+            ]}
+          />
+          <p className="muted small note">
+            Faturamento bruto é a soma dos pedidos válidos, sem descontar tarifas, frete ou impostos. Não é lucro. Vendas pela data de criação do pedido, fuso {tz}. Última
+            sincronização: {data.lastSyncAt ? formatDateTime(data.lastSyncAt, tz) : "nenhuma"}. Atualiza a cada minuto.
+          </p>
 
           <div className="dash-grid">
             {s.byDay.length > 1 ? (
@@ -202,7 +213,7 @@ export function DashboardPage() {
                     return (
                       <li key={a.id}>
                         <span className={`status-dot ${cls}`} aria-hidden="true" />
-                        <strong>{a.name}</strong> — {a.status === "RECONNECT_REQUIRED" ? "reconexão necessária" : `sincronizada ${lagText(a.lagSeconds)}`}
+                        <strong>{a.name}</strong>, {a.status === "RECONNECT_REQUIRED" ? "reconexão necessária" : `sincronizada ${lagText(a.lagSeconds)}`}
                         {a.lastErrorMessage ? <div className="muted small">Último erro: {a.lastErrorMessage}</div> : null}
                       </li>
                     );
@@ -217,8 +228,13 @@ export function DashboardPage() {
                 <ul className="plain-list">
                   {data.batches.recent.map((b) => (
                     <li key={b.id}>
-                      <Link to={`/lotes/${b.id}`}>Lote {b.number ?? "—"}</Link> · {BATCH_STATUS_LABEL[b.status]} · {b.shipmentCount} envio(s)
-                      {b.kind === "REPRINT" ? " · reimpressão" : ""} <span className="muted small">{formatDateTime(b.createdAt, tz)}</span>
+                      <div className="row">
+                        <Link to={`/lotes/${b.id}`}>Lote {b.number ?? "—"}</Link>
+                        <span className={`badge badge-${batchBadge(b.status)}`}>{BATCH_STATUS_LABEL[b.status]}</span>
+                      </div>
+                      <div className="muted small">
+                        {b.shipmentCount} envio(s){b.kind === "REPRINT" ? ", reimpressão" : ""}, {formatDateTime(b.createdAt, tz)}
+                      </div>
                     </li>
                   ))}
                 </ul>
