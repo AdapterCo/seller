@@ -1,8 +1,8 @@
-# Produção (Debian + Docker Compose + Traefik existente).
-# - Nenhuma porta publicada no host; somente "web" entra na rede externa do Traefik.
+# Produção (Debian + Docker Compose). Nenhuma porta publicada aqui; o proxy é escolhido no .env:
+#   COMPOSE_FILE=compose.yaml:compose.nginx.yaml     nginx no host (padrão do projeto)
+#   COMPOSE_FILE=compose.yaml:compose.traefik.yaml   Traefik existente
 # - "migrate" roda uma vez e precisa terminar com sucesso antes de api/worker.
 # - NUNCA use "docker compose down -v" em produção (apaga banco, filas e arquivos).
-# Confirme TRAEFIK_NETWORK, TRAEFIK_ENTRYPOINT e TRAEFIK_CERTRESOLVER antes do deploy.
 name: adapter-seller
 
 x-logging: &logging
@@ -114,7 +114,7 @@ services:
       APP_URL: ${APP_URL:?defina APP_URL}
       API_HOST: 0.0.0.0
       API_PORT: "3000"
-      # Saltos de proxy confiáveis: Traefik → nginx (web) → api.
+      # Saltos confiáveis até a api: proxy da VPS (nginx/Traefik) → nginx (web).
       TRUST_PROXY: ${TRUST_PROXY:-2}
       SESSION_SECRET: ${SESSION_SECRET:?defina SESSION_SECRET}
     volumes:
@@ -171,15 +171,7 @@ services:
     depends_on:
       api:
         condition: service_healthy
-    networks: [backend, traefik]
-    labels:
-      traefik.enable: "true"
-      traefik.docker.network: ${TRAEFIK_NETWORK:?defina TRAEFIK_NETWORK}
-      traefik.http.routers.adapter-seller.rule: Host(`${TRAEFIK_HOST:?defina TRAEFIK_HOST}`)
-      traefik.http.routers.adapter-seller.entrypoints: ${TRAEFIK_ENTRYPOINT:?defina TRAEFIK_ENTRYPOINT}
-      traefik.http.routers.adapter-seller.tls: "true"
-      traefik.http.routers.adapter-seller.tls.certresolver: ${TRAEFIK_CERTRESOLVER:?defina TRAEFIK_CERTRESOLVER}
-      traefik.http.services.adapter-seller.loadbalancer.server.port: "8080"
+    networks: [backend]
     deploy:
       resources:
         limits:
@@ -190,9 +182,6 @@ networks:
   # precisam de saída para a API do Mercado Livre e do provedor WhatsApp.
   backend:
     driver: bridge
-  traefik:
-    external: true
-    name: ${TRAEFIK_NETWORK:?defina TRAEFIK_NETWORK}
 
 volumes:
   pgdata:

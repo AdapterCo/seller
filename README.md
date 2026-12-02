@@ -15,7 +15,7 @@ pt-BR, BRL, fuso padrão `America/Sao_Paulo`.
 ## Stack
 
 Node.js 24 LTS · TypeScript · Fastify 5 · Prisma 7 (driver `pg`) · PostgreSQL 18 · Redis 8 + BullMQ 5 ·
-React 19 + Vite 8 · pnpm workspaces · Docker Compose · Traefik (existente na VPS).
+React 19 + Vite 8 · pnpm workspaces · Docker Compose · nginx (host da VPS) ou Traefik.
 Decisões e justificativas em [docs/adr](docs/adr).
 
 ```text
@@ -108,7 +108,7 @@ Definições das métricas, CSV, retenção e testes de segurança: [docs/relato
 Resumo (detalhes, backup/restore e rollback em [docs/operacao.md](docs/operacao.md)):
 
 ```bash
-cp .env.example .env   # valores reais; confirme rede/entrypoint/certresolver do Traefik
+cp .env.example .env   # valores reais; veja nginx em docs/operacao.md
 docker compose build
 docker compose up -d   # migrate roda antes de api/worker
 docker compose run --rm api node dist/cli/bootstrap-owner.js --email ... --name ... --org ...

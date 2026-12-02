@@ -1,0 +1,19 @@
+# Proxy: Traefik existente (alternativa ao nginx). Nenhuma porta publicada no host.
+# No .env: COMPOSE_FILE=compose.yaml:compose.traefik.yaml
+# Confirme TRAEFIK_NETWORK, TRAEFIK_ENTRYPOINT e TRAEFIK_CERTRESOLVER antes do deploy.
+services:
+  web:
+    networks: [backend, traefik]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: ${TRAEFIK_NETWORK:?defina TRAEFIK_NETWORK}
+      traefik.http.routers.adapter-seller.rule: Host(`${TRAEFIK_HOST:?defina TRAEFIK_HOST}`)
+      traefik.http.routers.adapter-seller.entrypoints: ${TRAEFIK_ENTRYPOINT:?defina TRAEFIK_ENTRYPOINT}
+      traefik.http.routers.adapter-seller.tls: "true"
+      traefik.http.routers.adapter-seller.tls.certresolver: ${TRAEFIK_CERTRESOLVER:?defina TRAEFIK_CERTRESOLVER}
+      traefik.http.services.adapter-seller.loadbalancer.server.port: "8080"
+
+networks:
+  traefik:
+    external: true
+    name: ${TRAEFIK_NETWORK:?defina TRAEFIK_NETWORK}

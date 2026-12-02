@@ -1,7 +1,7 @@
 # SOMENTE CI (GitHub Actions) — nunca usar na VPS.
 # Sobrepõe compose.yaml para validar as imagens de produção de ponta a ponta com o SIMULADOR do
-# Mercado Livre (dados fictícios) e publica o web apenas em 127.0.0.1:8080 do runner.
-# Uso: COMPOSE_FILE=compose.yaml:infra/ci/compose.ci.yaml docker compose ...
+# Mercado Livre (dados fictícios).
+# Uso: COMPOSE_FILE=compose.yaml:compose.nginx.yaml:infra/ci/compose.ci.yaml docker compose ...
 x-ml-simulator: &ml-simulator
   ML_CLIENT_ID: fixture-app
   ML_CLIENT_SECRET: fixture-secret
@@ -38,7 +38,3 @@ services:
     depends_on:
       fake-ml:
         condition: service_healthy
-
-  web:
-    ports:
-      - "127.0.0.1:8080:8080"

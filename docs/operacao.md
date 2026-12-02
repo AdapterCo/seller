@@ -1,31 +1,42 @@
 # Operação (produção)
 
-Alvo: Debian 13, Docker Compose, Traefik já existente. **Nada aqui foi executado na VPS** — exige
+Alvo: Debian 13, Docker Compose, nginx no host. **Nada aqui foi executado na VPS** — exige
 autorização explícita. Comandos a partir da raiz do repositório na VPS.
 
-## Antes do primeiro deploy (confirmar na VPS)
+## Configuração do `.env` para esta instalação
 
-```bash
-docker network ls                                   # nome real da rede do Traefik → TRAEFIK_NETWORK
-docker inspect <container-traefik> | grep -i entrypoints   # → TRAEFIK_ENTRYPOINT (ex.: websecure)
-# certresolver configurado no Traefik                → TRAEFIK_CERTRESOLVER
-```
-
-Domínio confirmado em 02/12/2026:
+Proxy confirmado em 02/12/2026: **nginx no host da VPS** (a variante Traefik continua em `compose.traefik.yaml`).
 
 ```dotenv
+COMPOSE_FILE=compose.yaml:compose.nginx.yaml
+WEB_PORT=8088
+TRUST_PROXY=2
 APP_URL=https://seller.adapterco.com.br
-TRAEFIK_HOST=seller.adapterco.com.br
 ML_REDIRECT_URI=https://seller.adapterco.com.br/api/v1/oauth/mercadolivre/callback
 ```
 
-O DNS responde com IPs da Cloudflare (proxy ativo). Confirmar antes do deploy:
+A porta 8088 só aceita conexões da própria VPS. Se já estiver ocupada, troque em `WEB_PORT` e no `seller.conf`.
 
-- O registro aponta para a VPS e o SSL da Cloudflare está em **Full (strict)**.
-- IP real do cliente: se o Traefik confiar nos IPs da Cloudflare (`forwardedHeaders.trustedIPs`), usar
-  `TRUST_PROXY=3`; senão manter `2` (a auditoria e o limite de tentativas verão o IP da Cloudflare).
-- O Traefik é compartilhado: mudar essa configuração exige autorização.
-Não use labels do EasyPanel; o `compose.yaml` define labels Traefik próprias.
+## nginx e Cloudflare
+
+1. Na Cloudflare: registro `seller` apontando para a VPS, SSL em **Full (strict)** e um certificado de
+   origem (SSL/TLS → Origin Server). Salve em `/etc/nginx/ssl/seller.pem` e `/etc/nginx/ssl/seller.key`
+   (`chmod 600` na chave).
+2. Gere a lista de IPs da Cloudflare (repita quando ela mudar):
+
+```bash
+(for v in 4 6; do curl -fsS https://www.cloudflare.com/ips-v$v | sed 's/.*/set_real_ip_from &;/'; echo; done; echo 'real_ip_header CF-Connecting-IP;') | sudo tee /etc/nginx/snippets/cloudflare-real-ip.conf
+```
+
+3. Instale o site e teste **antes** de recarregar (não afeta os outros sites):
+
+```bash
+sudo cp infra/nginx/seller.conf /etc/nginx/sites-available/seller.conf
+sudo ln -s /etc/nginx/sites-available/seller.conf /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+Se outro programa (ex.: Traefik) já usa as portas 80/443, o nginx não consegue abri-las: pare e decida antes.
 
 ## Instalação
 

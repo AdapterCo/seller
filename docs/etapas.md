@@ -130,7 +130,7 @@ testes e build passando.
   validado contra o simulador. Roteiro de homologação em integracao-mercadolivre.md.
 - Limites de paginação e de taxa da API não estão documentados; adotados valores conservadores.
 - "Desconectar" não revoga o grant no Mercado Livre (endpoint não confirmado); o vendedor revoga no painel.
-- Docker, Redis e backup/restauração validados só no GitHub Actions; VPS, Traefik/TLS e carga real não testados.
+- Docker, Redis e backup/restauração validados só no GitHub Actions; VPS, Cloudflare/TLS e carga real não testados.
 - Sem envio de e-mail: convites são links copiados pelo OWNER. Não há recuperação de senha por e-mail;
   enquanto isso, um OWNER pode remover e reconvidar o usuário.
 - Isolamento é aplicado na aplicação (todas as consultas filtram `tenant_id`) e reforçado por FKs compostas;
