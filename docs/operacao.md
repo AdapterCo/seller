@@ -11,7 +11,20 @@ docker inspect <container-traefik> | grep -i entrypoints   # → TRAEFIK_ENTRYPO
 # certresolver configurado no Traefik                → TRAEFIK_CERTRESOLVER
 ```
 
-Domínio sugerido (não confirmado): `seller.adapterco.com.br` → `TRAEFIK_HOST` e `APP_URL=https://…`.
+Domínio confirmado em 02/12/2026:
+
+```dotenv
+APP_URL=https://seller.adapterco.com.br
+TRAEFIK_HOST=seller.adapterco.com.br
+ML_REDIRECT_URI=https://seller.adapterco.com.br/api/v1/oauth/mercadolivre/callback
+```
+
+O DNS responde com IPs da Cloudflare (proxy ativo). Confirmar antes do deploy:
+
+- O registro aponta para a VPS e o SSL da Cloudflare está em **Full (strict)**.
+- IP real do cliente: se o Traefik confiar nos IPs da Cloudflare (`forwardedHeaders.trustedIPs`), usar
+  `TRUST_PROXY=3`; senão manter `2` (a auditoria e o limite de tentativas verão o IP da Cloudflare).
+- O Traefik é compartilhado: mudar essa configuração exige autorização.
 Não use labels do EasyPanel; o `compose.yaml` define labels Traefik próprias.
 
 ## Instalação

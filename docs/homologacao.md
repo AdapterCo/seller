@@ -28,9 +28,10 @@ real (nos contêineres `WHATSAPP_PROVIDER=disabled`) e E2E automatizado de naveg
 ## 2. Pré-requisitos (responsável: cliente)
 
 - [ ] App no DevCenter: `ML_CLIENT_ID`, `ML_CLIENT_SECRET` e redirect
-      `https://<domínio>/api/v1/oauth/mercadolivre/callback`
+      `https://seller.adapterco.com.br/api/v1/oauth/mercadolivre/callback`
 - [ ] Conta vendedora autorizada para o teste
-- [ ] Domínio e DNS; rede, entrypoint e certresolver reais do Traefik ([operacao.md](operacao.md))
+- [x] Domínio: `seller.adapterco.com.br`
+- [ ] Destino do DNS e SSL na Cloudflare; rede, entrypoint e certresolver reais do Traefik ([operacao.md](operacao.md))
 - [ ] Autorização explícita para o deploy na VPS
 - [ ] Contrato do Adapter Connect ([whatsapp-agendamentos.md](whatsapp-agendamentos.md)) e destinatário autorizado
 - [ ] Impressora térmica 10 × 15 cm e leitor de código
