@@ -259,3 +259,66 @@ export const ROLE_LABEL: Record<Role, string> = {
   OPERATOR: "Operador",
   VIEWER: "Consulta",
 };
+
+export interface Money {
+  currency: string;
+  amount: string;
+}
+
+export interface DaySeries {
+  day: string;
+  orders: number;
+  units: number;
+  gross: Money[];
+}
+
+export interface SalesReport {
+  period: { from: string; to: string; timezone: string };
+  orders: number;
+  awaitingPayment: number;
+  fullOrders: number;
+  units: number;
+  distinctProducts: number;
+  gross: Money[];
+  cancelled: number;
+  labels: { available: number; waiting: number; reserved: number; generated: number; printConfirmed: number; failed: number; invalidated: number; notApplicable: number };
+  byDay: DaySeries[];
+  byAccount: { accountId: string; name: string; orders: number; units: number; gross: Money[] }[];
+  products: { key: string; sku: string | null; itemId: string; variationId: string | null; title: string; variationLabel: string | null; currency: string; units: number; orders: number; gross: string }[];
+  productsTruncated: boolean;
+}
+
+export interface DashboardSummary {
+  period: { from: string; to: string; timezone: string };
+  sales: {
+    orders: number;
+    units: number;
+    gross: Money[];
+    cancelled: number;
+    awaitingPayment: number;
+    fullOrders: number;
+    distinctProducts: number;
+    byDay: DaySeries[];
+    topProducts: { sku: string | null; title: string; variationLabel: string | null; units: number; orders: number }[];
+  };
+  backlog: { available: number; waiting: number; reserved: number; failed: number; generatedNotPrinted: number; notApplicable: number };
+  accounts: { id: string; name: string; status: "ACTIVE" | "RECONNECT_REQUIRED" | "DISCONNECTED"; lastSuccessAt: string | null; lagSeconds: number | null; lastErrorMessage: string | null }[];
+  lastSyncAt: string | null;
+  batches: { attention: number; recent: { id: string; number: number | null; status: BatchStatus; kind: string; shipmentCount: number; createdAt: string }[] };
+  deliveries: { enabled: boolean; pending: number; unknown: number; failed: number };
+}
+
+/** Soma em BRL (ou a única moeda) formatada; múltiplas moedas são listadas separadamente. */
+export function formatMoneyList(list: Money[]): string {
+  if (list.length === 0) return formatMoney("0", "BRL");
+  return list.map((m) => formatMoney(m.amount, m.currency)).join(" + ");
+}
+
+/** Data AAAA-MM-DD no fuso informado, deslocada em dias. */
+export function localDay(offsetDays: number, timeZone: string): string {
+  const d = new Date(Date.now() + offsetDays * 86400_000);
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+
+/** "2026-11-30" → "30/11". */
+export const shortDay = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;

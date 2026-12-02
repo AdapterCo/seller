@@ -80,4 +80,7 @@ O procedimento de restauração ainda **não foi testado** (pendência da etapa 
 - **Nunca** `docker compose down -v` (apaga banco, filas e arquivos).
 - Redis usa AOF e `noeviction` (exigido pelo BullMQ); monitore memória.
 - Logs: driver json-file com rotação (10 MB × 5 por serviço).
+- Retenção automática (worker): arquivos 7 dias, logs operacionais 30 dias, auditoria 365 dias —
+  ajuste com `FILE_RETENTION_DAYS`, `OPERATIONAL_LOG_RETENTION_DAYS`, `AUDIT_RETENTION_DAYS`
+  ([relatorios.md](relatorios.md)).
 - Health: `GET /api/v1/health/ready` retorna 503 se banco ou Redis estiverem indisponíveis.

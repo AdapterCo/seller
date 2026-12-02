@@ -33,11 +33,12 @@ export interface TestContext {
 
 export async function createTestApp(
   overrides: Record<string, string> = {},
-  extra: Pick<AppDeps, "mlFetch" | "syncQueue" | "batchQueue" | "storage" | "whatsapp"> = {},
+  extra: Pick<AppDeps, "mlFetch" | "syncQueue" | "batchQueue" | "storage" | "whatsapp" | "logStream"> = {},
 ): Promise<TestContext> {
   const config = testConfig(overrides);
   const db = createPrisma({ connectionString: config.env.DATABASE_URL, maxConnections: 5 });
-  const app = await buildApp({ config, db, logger: false, ...extra });
+  // Com logStream usa a configuração de log de produção (redação); sem ele, silencioso.
+  const app = await buildApp({ config, db, ...(extra.logStream ? {} : { logger: false }), ...extra });
   await app.ready();
   return {
     app,

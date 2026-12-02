@@ -5,17 +5,12 @@ import {
   api,
   formatMoney,
   LABEL_STATE_LABEL,
+  localDay,
   ORDER_STATUS_LABEL,
   type MarketplaceAccount,
   type Order,
 } from "../services/api";
 import { useAuth } from "../services/auth";
-
-/** Data AAAA-MM-DD no fuso da organização. */
-function localDay(offsetDays: number, timeZone: string): string {
-  const d = new Date(Date.now() + offsetDays * 86400_000);
-  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
-}
 
 interface Filters {
   accountId: string;

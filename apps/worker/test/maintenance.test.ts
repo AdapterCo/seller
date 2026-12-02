@@ -42,13 +42,41 @@ describe("purgeExpired", () => {
     await db.oAuthState.create({ data: { ...stateBase, stateHash: randomUUID(), expiresAt: new Date(now.getTime() - 1000) } });
 
     const result = await purgeExpired(db, now);
-    expect(result).toEqual({ sessions: 2, oauthStates: 1, invites: 1 });
+    expect(result).toMatchObject({ sessions: 2, oauthStates: 1, invites: 1 });
 
     const sessionIds = (await db.session.findMany({ where: { tenantId: tenant.id } })).map((s) => s.id).sort();
     expect(sessionIds).toEqual([active.id, recentRevoked.id].sort());
     expect(await db.invite.findMany({ where: { tenantId: tenant.id } })).toEqual([expect.objectContaining({ id: pending.id })]);
     expect(await db.oAuthState.findMany({ where: { tenantId: tenant.id } })).toEqual([expect.objectContaining({ id: liveState.id })]);
 
-    expect(await purgeExpired(db, now)).toEqual({ sessions: 0, oauthStates: 0, invites: 0 });
+    expect(await purgeExpired(db, now)).toMatchObject({ sessions: 0, oauthStates: 0, invites: 0 });
+  });
+
+  it("aplica retenção de logs operacionais e auditoria sem tocar no histórico recente", async () => {
+    const now = new Date();
+    const tenant = await db.tenant.create({ data: { name: "Loja Retenção", slug: `ret-${randomUUID()}` } });
+    const account = await db.marketplaceAccount.create({ data: { tenantId: tenant.id, provider: "MERCADOLIVRE", sellerId: `s-${randomUUID()}` } });
+    const old = new Date(now.getTime() - 31 * DAY);
+    const run = { tenantId: tenant.id, accountId: account.id, kind: "INCREMENTAL" as const, status: "SUCCEEDED" as const };
+    await db.syncRun.create({ data: { ...run, startedAt: old } });
+    const recentRun = await db.syncRun.create({ data: { ...run, startedAt: now } });
+    const recipient = await db.recipient.create({ data: { tenantId: tenant.id, name: "Fixture", phoneE164: `+55119${Math.floor(Math.random() * 1e8).toString().padStart(8, "0")}` } });
+    const msg = await db.outboxMessage.create({
+      data: { tenantId: tenant.id, recipientId: recipient.id, kind: "SUMMARY", idempotencyKey: `ret:${randomUUID()}`, payload: { text: "fixture" } },
+    });
+    await db.deliveryAttempt.create({ data: { tenantId: tenant.id, outboxId: msg.id, attempt: 1, status: "SENT", startedAt: old } });
+    const recentAttempt = await db.deliveryAttempt.create({ data: { tenantId: tenant.id, outboxId: msg.id, attempt: 2, status: "SENT", startedAt: now } });
+    await db.auditLog.create({ data: { tenantId: tenant.id, action: "fixture.old", createdAt: new Date(now.getTime() - 400 * DAY) } });
+    const keptAudit = await db.auditLog.create({ data: { tenantId: tenant.id, action: "fixture.recent", createdAt: old } });
+
+    const result = await purgeExpired(db, now, { operationalDays: 30, auditDays: 365 });
+    expect(result.syncRuns).toBeGreaterThanOrEqual(1);
+    expect(result.deliveryAttempts).toBeGreaterThanOrEqual(1);
+    expect(result.auditLogs).toBeGreaterThanOrEqual(1);
+    expect((await db.syncRun.findMany({ where: { tenantId: tenant.id } })).map((r) => r.id)).toEqual([recentRun.id]);
+    expect((await db.deliveryAttempt.findMany({ where: { tenantId: tenant.id } })).map((r) => r.id)).toEqual([recentAttempt.id]);
+    expect((await db.auditLog.findMany({ where: { tenantId: tenant.id } })).map((r) => r.id)).toEqual([keptAudit.id]);
+    // Mensagem da outbox (histórico de envio) permanece.
+    expect(await db.outboxMessage.count({ where: { id: msg.id } })).toBe(1);
   });
 });

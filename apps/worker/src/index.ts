@@ -69,7 +69,7 @@ async function main() {
           return files;
         }
         if (job.name !== JOBS.purgeExpired) throw new Error(`job desconhecido: ${job.name}`);
-        const result = await purgeExpired(db);
+        const result = await purgeExpired(db, new Date(), { operationalDays: env.OPERATIONAL_LOG_RETENTION_DAYS, auditDays: env.AUDIT_RETENTION_DAYS });
         log.info({ job: job.name, ...result }, "limpeza concluída");
         return result;
       },

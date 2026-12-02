@@ -121,6 +121,10 @@ export const workerEnvSchema = baseSchema
     REDIS_URL: z.string().refine((v) => /^rediss?:\/\//.test(v), "deve ser uma URL redis://"),
     TOKEN_ENCRYPTION_KEY: tokenKey,
     WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(20).default(3),
+    /** Retenção de logs operacionais (sync_runs, delivery_attempts). */
+    OPERATIONAL_LOG_RETENTION_DAYS: z.coerce.number().int().min(7).max(365).default(30),
+    /** Retenção da trilha de auditoria. */
+    AUDIT_RETENTION_DAYS: z.coerce.number().int().min(30).max(3650).default(365),
   })
   .superRefine(checkMl);
 

@@ -10,7 +10,9 @@ export interface CreatePrismaOptions {
 }
 
 export function createPrisma({ connectionString, maxConnections = 10 }: CreatePrismaOptions): PrismaClient {
-  const adapter = new PrismaPg({ connectionString, max: maxConnections });
+  // TimeZone=UTC na sessão: o driver envia Date como horário UTC sem fuso; com outro fuso de sessão
+  // os instantes seriam gravados deslocados (e comparações com now() ficariam erradas).
+  const adapter = new PrismaPg({ connectionString, max: maxConnections, options: "-c TimeZone=UTC" });
   return new PrismaClient({ adapter });
 }
 

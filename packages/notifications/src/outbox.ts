@@ -95,16 +95,18 @@ export async function dispatchOutbox(deps: DispatchDeps): Promise<DispatchResult
   }
   const leaseMs = deps.leaseMs ?? 2 * 60_000;
   const base = deps.backoffBaseMs ?? 30_000;
+  // Datas em SQL bruto vão como ISO UTC explícito: o driver envia Date sem fuso e o Postgres
+  // interpretaria no fuso da sessão.
   const claimed = await db.$queryRaw<{ id: string }[]>`
     UPDATE outbox_messages
        SET status = 'SENDING'::"OutboxStatus",
-           locked_until = ${new Date(now().getTime() + leaseMs)},
+           locked_until = ${new Date(now().getTime() + leaseMs).toISOString()}::timestamptz,
            attempts = attempts + 1,
            provider = ${provider.name},
            updated_at = now()
      WHERE id IN (
        SELECT id FROM outbox_messages
-        WHERE status = 'PENDING'::"OutboxStatus" AND next_attempt_at <= ${now()}
+        WHERE status = 'PENDING'::"OutboxStatus" AND next_attempt_at <= ${now().toISOString()}::timestamptz
         ORDER BY next_attempt_at, id
         LIMIT ${deps.batchSize ?? 20}
         FOR UPDATE SKIP LOCKED)

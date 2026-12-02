@@ -9,7 +9,7 @@ testes e build passando.
 | 2 | OAuth + cliente Mercado Livre, polling/reconciliação, telas Contas/Vendas | **Concluída** (não homologada com conta real) |
 | 3 | Elegibilidade, lotes, união de PDF, storage, lista de separação, Expedição | **Concluída** (não homologada com conta real/impressora) |
 | 4 | WhatsApp provider, outbox, destinatários, agendamentos | **Concluída** (envio real bloqueado: contrato do Adapter Connect pendente) |
-| 5 | Dashboard, relatórios, auditoria ampliada, retenção, testes de segurança e E2E | Pendente |
+| 5 | Dashboard, relatórios, auditoria ampliada, retenção, testes de segurança e E2E | **Concluída** |
 | 6 | Compose produção final, documentação, backup/restore testado, homologação | Pendente |
 
 ## Etapa 1 — entregue
@@ -86,6 +86,27 @@ testes e build passando.
 - E2E no navegador com provedor simulado: cadastrar/verificar destinatário → enviar lote → fila →
   histórico; criar/ativar/disparar agendamento → execução → resumo enviado.
 
+## Etapa 5 — entregue
+
+- API: `GET /dashboard/summary`, `GET /reports/sales`, `POST /reports/export` (CSV por produto ou por
+  item de pedido, arquivo privado com retenção), `GET /reports/exports`, filtros de auditoria
+  (ação/prefixo, autor, alvo, período) e `GET /audit/facets`. Definições em [relatorios.md](relatorios.md).
+- Web: **Dashboard** (página inicial: vendas do período, pedidos por dia, mais vendidos, etiquetas
+  agora, contas/sincronização, lotes recentes, alertas) e **Relatórios** (filtros, métricas, por conta,
+  por dia, produtos, exportação CSV); Auditoria com filtros e detalhes. Navegação na ordem do §13.
+- Retenção: logs operacionais (30 dias) e auditoria (365 dias), configuráveis; arquivos de exportação
+  entram na retenção de arquivos existente.
+- Testes: varredura de segurança de todas as rotas (401/403 CSRF-Origin/404 entre organizações,
+  sem alteração de dados), E2E do fluxo §16 com verificação de segredos ausentes nos logs, relatório
+  (fuso, decimais, Full, CSV) e retenção. CI no GitHub Actions com Postgres 18.
+- **Bug corrigido**: instantes gravados deslocados quando o fuso da sessão do Postgres não é UTC
+  (driver envia Date sem fuso). Conexões agora fixam `TimeZone=UTC`; a outbox (claim/backoff) e o
+  relatório usam instantes ISO explícitos. Detalhes em relatorios.md.
+- Validado no navegador com o simulador: dashboard (30 dias, tooltip do gráfico), relatório,
+  exportação e download do CSV, filtros da auditoria.
+- Testes: 182 no total (api 62, mercadolivre 38, expedition 18, shared 19, notifications 15,
+  whatsapp 12, storage 9, worker 5, web 4).
+
 ## Pendências reais e limitações conhecidas
 
 - **WhatsApp real bloqueado**: falta o contrato do Adapter Connect (ver whatsapp-agendamentos.md). Sem ele,
@@ -94,7 +115,6 @@ testes e build passando.
 
 - **Etiquetas não homologadas**: falta conferir PDF real, leitura do código na impressora e presença de
   nota fiscal no PDF (roteiro em expedicao.md). Modo `chunk` deve permanecer desligado até lá.
-- Envio de lotes pelo WhatsApp (`POST /batches/:id/send`) é da etapa 4.
 
 - **Mercado Livre não homologado**: sem credenciais do DevCenter e conta vendedora autorizada, tudo foi
   validado contra o simulador. Roteiro de homologação em integracao-mercadolivre.md.
@@ -113,8 +133,16 @@ testes e build passando.
   OAuth e sincronização; não há seed SQL direto (evita dados inconsistentes e usuários com senha padrão).
 - Rate limit falha aberto se o Redis cair (`/health/ready` acusa); o bloqueio por tentativas no banco continua.
 
-## Próxima etapa (5) — escopo
+- Relatório e exportação são síncronos (até 366 dias / 200 mil linhas); volumes maiores exigiriam
+  exportação em fila. Taxas e valor líquido não são exibidos (sem dado oficial importado).
+- O E2E automatizado roda pela API (mesmos serviços do worker); a interface foi validada manualmente
+  no navegador. Não há E2E de navegador automatizado (Playwright) no CI.
+- Banco de desenvolvimento local criado antes da correção de fuso tem registros antigos deslocados
+  em 3 h (dados fictícios); recriar `.data/postgres` se incomodar.
 
-- Dashboard com métricas reais e horário da última sincronização; relatório de vendas (pedidos distintos,
-  unidades, produtos, faturamento bruto, cancelamentos, etiquetas disponíveis/pendentes; inclui Full) com
-  exportação CSV; auditoria ampliada; testes de segurança e E2E automatizado.
+## Próxima etapa (6) — escopo
+
+- Validar `docker compose build/up` (produção e dev), Redis/BullMQ de ponta a ponta, healthchecks.
+- Backup e restauração testados (Postgres + arquivos + chave de criptografia), procedimento documentado.
+- Coleção Postman sem segredos, checklist e relatório de homologação (Mercado Livre real, impressora,
+  Adapter Connect) — homologação real depende das credenciais/contrato do usuário.

@@ -74,3 +74,30 @@ export function localParts(date: Date, timeZone: string): { day: string; isoWeek
   const weekdays: Record<string, number> = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 };
   return { day: `${get("year")}-${get("month")}-${get("day")}`, isoWeekday: weekdays[get("weekday")] ?? 0, time: `${get("hour")}:${get("minute")}` };
 }
+
+/** "dd/mm/aaaa HH:MM" no fuso informado (relatórios e exportações). */
+export function formatLocalDateTime(date: Date, timeZone: string): string {
+  const { day, time } = localParts(date, timeZone);
+  const [y, m, d] = day.split("-");
+  return `${d}/${m}/${y} ${time}`;
+}
+
+/** Dia local de hoje (AAAA-MM-DD) e quantidade de dias inclusivos entre dois dias. */
+export function todayIn(timeZone: string, now = new Date()): string {
+  return localParts(now, timeZone).day;
+}
+
+export function daysBetweenInclusive(fromDay: string, toDay: string): number {
+  const a = Date.parse(`${fromDay}T00:00:00Z`);
+  const b = Date.parse(`${toDay}T00:00:00Z`);
+  return Math.round((b - a) / 86_400_000) + 1;
+}
+
+/** Dias AAAA-MM-DD de `fromDay` até `toDay`, inclusive. */
+export function eachDay(fromDay: string, toDay: string): string[] {
+  const out: string[] = [];
+  for (let t = Date.parse(`${fromDay}T00:00:00Z`), end = Date.parse(`${toDay}T00:00:00Z`); t <= end; t += 86_400_000) {
+    out.push(new Date(t).toISOString().slice(0, 10));
+  }
+  return out;
+}

@@ -7,8 +7,10 @@ import { AccountsPage } from "./pages/Accounts";
 import { AuditPage } from "./pages/Audit";
 import { BatchDetailPage } from "./pages/BatchDetail";
 import { BatchesPage } from "./pages/Batches";
+import { DashboardPage } from "./pages/Dashboard";
 import { ExpeditionPage } from "./pages/Expedition";
 import { LoginPage } from "./pages/Login";
+import { ReportsPage } from "./pages/Reports";
 import { SalesPage } from "./pages/Sales";
 import { SchedulesPage } from "./pages/Schedules";
 import { WhatsAppPage } from "./pages/WhatsApp";
@@ -64,11 +66,13 @@ export function App() {
           </RequireAuth>
         }
       >
-        <Route index element={<Navigate to="/vendas" replace />} />
+        <Route index element={<Navigate to="/dashboard" replace />} />
+        <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/vendas" element={<SalesPage />} />
         <Route path="/expedicao" element={<ExpeditionPage />} />
         <Route path="/lotes" element={<BatchesPage />} />
         <Route path="/lotes/:batchId" element={<BatchDetailPage />} />
+        <Route path="/relatorios" element={<ReportsPage />} />
         <Route path="/contas" element={<AccountsPage />} />
         <Route
           path="/whatsapp"

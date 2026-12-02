@@ -5,10 +5,11 @@ listas de separação e etiquetas oficiais agrupadas em PDF, entregues pelo What
 "Adapter Seller" é nome provisório — o branding é configurável (`APP_NAME`).
 pt-BR, BRL, fuso padrão `America/Sao_Paulo`.
 
-> **Estado atual: Etapas 1 a 4 concluídas** (fundação e multiempresa; Mercado Livre via OAuth e
+> **Estado atual: Etapas 1 a 5 concluídas** (fundação e multiempresa; Mercado Livre via OAuth e
 > sincronização; lotes de etiquetas, PDF único e separação; WhatsApp com fila, destinatários e
-> agendamentos). Mercado Livre **não homologado** (aguardando credenciais) e **envio real de WhatsApp
-> bloqueado** (aguardando contrato do Adapter Connect). Dashboard e relatórios **ainda não existem**.
+> agendamentos; dashboard, relatórios com CSV, auditoria ampliada, retenção e testes de segurança/E2E).
+> Mercado Livre **não homologado** (aguardando credenciais) e **envio real de WhatsApp bloqueado**
+> (aguardando contrato do Adapter Connect). Docker/Redis ainda não validados em execução (etapa 6).
 > Veja [docs/etapas.md](docs/etapas.md) para o plano, o que está pronto e as pendências reais.
 
 ## Stack
@@ -66,6 +67,9 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build    # ou: pnpm check
 Os testes de integração usam **PostgreSQL real**: sobem um PostgreSQL 18 embutido em diretório
 temporário (sem Docker) e aplicam as migrations com `prisma migrate deploy`. Para usar um servidor
 existente (ex.: CI), defina `TEST_DATABASE_ADMIN_URL=postgresql://user:pass@host:5432/postgres`.
+O CI (`.github/workflows/ci.yml`) roda tudo isso a cada push/PR. A suíte inclui varredura de
+segurança de todas as rotas (autenticação, CSRF/Origin, isolamento entre organizações) e um E2E do
+fluxo completo com simulador do Mercado Livre e WhatsApp mock, verificando ausência de segredos nos logs.
 
 ## API
 
@@ -93,7 +97,11 @@ existente (ex.: CI), defina `TEST_DATABASE_ADMIN_URL=postgresql://user:pass@host
 | `POST/PATCH /recipients`, `/recipients/:id/verify`, `/deliveries/:id/resolve` | OWNER |
 | `GET /schedules`, `/schedules/:id/runs`, `GET /whatsapp/status` | todos os papéis |
 | `POST/PATCH/DELETE /schedules` | OWNER; `POST /schedules/:id/run`: OWNER, OPERATOR |
+| `GET /dashboard/summary`, `GET /reports/sales`, `POST /reports/export`, `GET /reports/exports` | todos os papéis |
+| `GET /audit/facets` | OWNER |
 | `GET /health/live`, `GET /health/ready` | pública, sem segredos |
+
+Definições das métricas, CSV, retenção e testes de segurança: [docs/relatorios.md](docs/relatorios.md).
 
 ## Produção
 

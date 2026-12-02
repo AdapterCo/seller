@@ -1,4 +1,7 @@
 import { PDFDocument, StandardFonts, type PDFFont } from "pdf-lib";
+import { csvCell } from "@adapter/shared/csv";
+
+export { csvCell };
 
 /**
  * Lista de separação gerada do MESMO snapshot de envios do lote (somente envios com etiqueta
@@ -78,11 +81,6 @@ export function buildPicking(snapshots: ShipmentSnapshot[]): Picking {
 }
 
 /** Neutraliza fórmulas (CSV injection) e aplica aspas quando necessário. */
-export function csvCell(value: string | number | null): string {
-  let s = value === null ? "" : String(value);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-  return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
 
 export function pickingCsv(p: Picking): string {
   const rows: (string | number | null)[][] = [["SKU", "Produto", "Variação", "Item", "Unidades", "Pedidos", "Envios"]];

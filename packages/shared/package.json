@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./crypto": "./src/crypto.ts",
+    "./csv": "./src/csv.ts",
     "./env": "./src/env.ts",
     "./marketplace": "./src/marketplace.ts",
     "./queues": "./src/queues.ts",

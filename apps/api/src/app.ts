@@ -24,6 +24,8 @@ import { batchRoutes, type BatchQueue } from "./batches/routes";
 import { fileRoutes } from "./batches/files";
 import { whatsappRoutes } from "./whatsapp/routes";
 import { scheduleRoutes } from "./schedules/routes";
+import { reportRoutes } from "./reports/routes";
+import { dashboardRoutes } from "./dashboard/routes";
 import { createWhatsAppProvider, type WhatsAppProvider } from "@adapter/whatsapp";
 import { LocalStorage, type Storage } from "@adapter/storage";
 import type { FetchLike } from "@adapter/mercadolivre";
@@ -37,6 +39,8 @@ export interface AppDeps {
   db: Db;
   redis?: Redis | null;
   logger?: FastifyServerOptions["logger"];
+  /** Destino dos logs com a configuração padrão (redação inclusa). Testes de vazamento de segredos. */
+  logStream?: { write(msg: string): void };
   /** Fila de sincronização (BullMQ); null sem Redis. */
   syncQueue?: SyncQueue | null;
   /** Substitui o fetch da integração (testes com simulador). */
@@ -59,7 +63,7 @@ declare module "fastify" {
 
 export const API_PREFIX = "/api/v1";
 
-export async function buildApp({ config, db, redis = null, logger, syncQueue = null, mlFetch, batchQueue = null, storage, whatsapp }: AppDeps): Promise<FastifyInstance> {
+export async function buildApp({ config, db, redis = null, logger, logStream, syncQueue = null, mlFetch, batchQueue = null, storage, whatsapp }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
     logger: logger ?? {
       level: config.env.LOG_LEVEL,
@@ -71,6 +75,7 @@ export async function buildApp({ config, db, redis = null, logger, syncQueue = n
         // Query strings podem conter code/state OAuth: nunca registrar.
         req: (req) => ({ method: req.method, url: req.url.split("?")[0], reqId: req.id }),
       },
+      ...(logStream ? { stream: logStream } : {}),
     },
     // Número = quantidade de proxies confiáveis (Traefik → nginx): só esses saltos de
     // X-Forwarded-For são aceitos, impedindo IP forjado pelo cliente no rate limit.
@@ -149,6 +154,8 @@ export async function buildApp({ config, db, redis = null, logger, syncQueue = n
       await api.register(fileRoutes);
       await api.register(whatsappRoutes);
       await api.register(scheduleRoutes);
+      await api.register(reportRoutes);
+      await api.register(dashboardRoutes);
       api.get("/openapi.json", { schema: { hide: true } }, async () => app.swagger());
     },
     { prefix: API_PREFIX },
