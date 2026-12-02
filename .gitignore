@@ -10,6 +10,7 @@ coverage/
 compose.override.yaml
 # Arquivos privados (etiquetas, exportações) nunca entram no Git
 storage/
+!/packages/storage/
 *.pdf
 packages/db/src/generated/
 .DS_Store

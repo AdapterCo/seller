@@ -14,6 +14,8 @@ import { createServer } from "node:http";
 import { FakeMercadoLivre } from "./fake-ml";
 
 const port = Number(process.env.FAKE_ML_PORT ?? 4010);
+// 127.0.0.1 por padrão; 0.0.0.0 só dentro da rede Docker isolada do CI.
+const host = process.env.FAKE_ML_HOST ?? "127.0.0.1";
 const fake = new FakeMercadoLivre();
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 
@@ -56,6 +58,6 @@ const server = createServer(async (req, res) => {
   res.end(Buffer.from(await response.arrayBuffer()));
 });
 
-server.listen(port, "127.0.0.1", () => {
-  console.warn(`SIMULADOR Mercado Livre (dados fictícios) em http://127.0.0.1:${port} — não usar em produção`);
+server.listen(port, host, () => {
+  console.warn(`SIMULADOR Mercado Livre (dados fictícios) em http://${host}:${port} — não usar em produção`);
 });

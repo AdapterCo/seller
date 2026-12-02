@@ -1,0 +1,44 @@
+# SOMENTE CI (GitHub Actions) — nunca usar na VPS.
+# Sobrepõe compose.yaml para validar as imagens de produção de ponta a ponta com o SIMULADOR do
+# Mercado Livre (dados fictícios) e publica o web apenas em 127.0.0.1:8080 do runner.
+# Uso: COMPOSE_FILE=compose.yaml:infra/ci/compose.ci.yaml docker compose ...
+x-ml-simulator: &ml-simulator
+  ML_CLIENT_ID: fixture-app
+  ML_CLIENT_SECRET: fixture-secret
+  ML_REDIRECT_URI: ${APP_URL}/api/v1/oauth/mercadolivre/callback
+  ML_API_URL: http://fake-ml:4010
+  ML_AUTH_URL: http://fake-ml:4010/authorization
+
+services:
+  fake-ml:
+    # A imagem "migrate" é o estágio de build (código-fonte + dependências de desenvolvimento).
+    image: adapter-seller-migrate:${APP_VERSION:-local}
+    pull_policy: never
+    working_dir: /app/packages/integrations/mercadolivre
+    command: ["node_modules/.bin/tsx", "test/fake-server.ts"]
+    environment:
+      FAKE_ML_HOST: 0.0.0.0
+      FAKE_ML_PORT: "4010"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4010/users/me').then(()=>process.exit(0)).catch(()=>process.exit(1))"]
+      interval: 3s
+      retries: 20
+    networks: [backend]
+
+  api:
+    environment: *ml-simulator
+    depends_on:
+      fake-ml:
+        condition: service_healthy
+
+  worker:
+    environment:
+      <<: *ml-simulator
+      POLL_INTERVAL_SECONDS: "60"
+    depends_on:
+      fake-ml:
+        condition: service_healthy
+
+  web:
+    ports:
+      - "127.0.0.1:8080:8080"
