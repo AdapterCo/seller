@@ -5,10 +5,10 @@ listas de separação e etiquetas oficiais agrupadas em PDF, entregues pelo What
 "Adapter Seller" é nome provisório — o branding é configurável (`APP_NAME`).
 pt-BR, BRL, fuso padrão `America/Sao_Paulo`.
 
-> **Estado atual: Etapas 1, 2 e 3 concluídas** (fundação, autenticação, multiempresa, auditoria;
-> conexão Mercado Livre e sincronização; lotes de etiquetas em PDF único, lista de separação e telas
-> Expedição/Lotes). A integração **não foi homologada com conta real** (aguardando credenciais).
-> WhatsApp, agendamentos, dashboard e relatórios **ainda não existem**.
+> **Estado atual: Etapas 1 a 4 concluídas** (fundação e multiempresa; Mercado Livre via OAuth e
+> sincronização; lotes de etiquetas, PDF único e separação; WhatsApp com fila, destinatários e
+> agendamentos). Mercado Livre **não homologado** (aguardando credenciais) e **envio real de WhatsApp
+> bloqueado** (aguardando contrato do Adapter Connect). Dashboard e relatórios **ainda não existem**.
 > Veja [docs/etapas.md](docs/etapas.md) para o plano, o que está pronto e as pendências reais.
 
 ## Stack
@@ -22,6 +22,7 @@ apps/api        API REST /api/v1 (Fastify)          apps/worker   jobs BullMQ (p
 apps/web        SPA React                           packages/db   schema Prisma, migrations, client
 packages/shared config, papéis, erros, criptografia packages/integrations/mercadolivre  OAuth, cliente, sync
 packages/storage arquivos privados               packages/expedition  lotes, PDF, separação
+packages/integrations/whatsapp provedores        packages/notifications  outbox, envios, agendamentos
 infra/          Dockerfile, nginx, scripts          docs/         ADRs, etapas, operação
 ```
 
@@ -49,6 +50,7 @@ pnpm dev:worker                   # requer REDIS_URL
 pnpm fake:ml                      # simulador do Mercado Livre (dados fictícios), ver docs/integracao-mercadolivre.md
 pnpm sync:once -- --account <id>  # sincronização imediata sem fila
 pnpm batches:once                 # processa lotes pendentes sem fila (docs/expedicao.md)
+pnpm notifications:once           # agendador + outbox WhatsApp sem fila (docs/whatsapp-agendamentos.md)
 ```
 
 O bootstrap só funciona enquanto não houver nenhum OWNER e pede a senha sem eco (não existe senha
@@ -87,6 +89,10 @@ existente (ex.: CI), defina `TEST_DATABASE_ADMIN_URL=postgresql://user:pass@host
 | `POST /batches` (202, `Idempotency-Key`), `/retry`, `/confirm-print` | OWNER, OPERATOR |
 | `POST /batches/:id/reprint` (motivo, `Idempotency-Key`) | OWNER, OPERATOR |
 | `GET /files/:id/download` | etiquetas: OWNER/OPERATOR; separação: todos |
+| `GET /recipients`, `GET /deliveries`, `POST /batches/:id/send` | OWNER, OPERATOR |
+| `POST/PATCH /recipients`, `/recipients/:id/verify`, `/deliveries/:id/resolve` | OWNER |
+| `GET /schedules`, `/schedules/:id/runs`, `GET /whatsapp/status` | todos os papéis |
+| `POST/PATCH/DELETE /schedules` | OWNER; `POST /schedules/:id/run`: OWNER, OPERATOR |
 | `GET /health/live`, `GET /health/ready` | pública, sem segredos |
 
 ## Produção

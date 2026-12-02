@@ -564,6 +564,7 @@ model Recipient {
   /// Etiquetas contêm dados pessoais: desabilitado por padrão.
   canReceiveLabels  Boolean         @default(false) @map("can_receive_labels")
   verifiedAt        DateTime?       @map("verified_at") @db.Timestamptz(3)
+  verifiedById      String?         @map("verified_by_id") @db.Uuid
   consentNote       String?         @map("consent_note")
   createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -592,6 +593,8 @@ model Schedule {
   generateLabels Boolean  @default(false) @map("generate_labels")
   sendDocuments  Boolean  @default(false) @map("send_documents")
   sendWhenEmpty  Boolean  @default(false) @map("send_when_empty")
+  /// Início da vigência (ativação); ocorrências anteriores não são consideradas.
+  activeSince    DateTime? @map("active_since") @db.Timestamptz(3)
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -658,6 +661,9 @@ model OutboxMessage {
   attempts          Int          @default(0)
   maxAttempts       Int          @default(5) @map("max_attempts")
   nextAttemptAt     DateTime     @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  /// Lease do envio em andamento; expirado sem resultado = possível envio (UNKNOWN).
+  lockedUntil       DateTime?    @map("locked_until") @db.Timestamptz(3)
+  provider          String?
   providerMessageId String?      @map("provider_message_id")
   lastError         String?      @map("last_error")
   sentAt            DateTime?    @map("sent_at") @db.Timestamptz(3)
@@ -673,6 +679,7 @@ model OutboxMessage {
   @@unique([tenantId, idempotencyKey])
   @@unique([id, tenantId])
   @@index([status, nextAttemptAt])
+  @@index([status, lockedUntil])
   @@map("outbox_messages")
 }
 

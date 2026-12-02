@@ -5,6 +5,7 @@ export const QUEUES = {
   maintenance: "maintenance",
   sync: "sync",
   batches: "batches",
+  notifications: "notifications",
 } as const;
 
 export const JOBS = {
@@ -19,6 +20,10 @@ export const JOBS = {
   batchRecovery: "batch-recovery",
   /** Agendador: retenção de arquivos expirados. */
   purgeFiles: "purge-files",
+  /** Agendador: ocorrências de agendamentos (a cada minuto). */
+  scheduleTick: "schedule-tick",
+  /** Agendador: despacho da outbox de WhatsApp (a cada 15 s). */
+  outboxTick: "outbox-tick",
 } as const;
 
 export interface GenerateBatchJob {

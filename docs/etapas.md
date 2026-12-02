@@ -8,7 +8,7 @@ testes e build passando.
 | 1 | Inspeção, ADRs, monorepo, Docker, banco, autenticação e isolamento | **Concluída** |
 | 2 | OAuth + cliente Mercado Livre, polling/reconciliação, telas Contas/Vendas | **Concluída** (não homologada com conta real) |
 | 3 | Elegibilidade, lotes, união de PDF, storage, lista de separação, Expedição | **Concluída** (não homologada com conta real/impressora) |
-| 4 | WhatsApp provider, outbox, destinatários, agendamentos | Pendente |
+| 4 | WhatsApp provider, outbox, destinatários, agendamentos | **Concluída** (envio real bloqueado: contrato do Adapter Connect pendente) |
 | 5 | Dashboard, relatórios, auditoria ampliada, retenção, testes de segurança e E2E | Pendente |
 | 6 | Compose produção final, documentação, backup/restore testado, homologação | Pendente |
 
@@ -69,7 +69,28 @@ testes e build passando.
 - Bugs encontrados e corrigidos no E2E: PDF corrompido derrubava o lote inteiro (agora só o item falha,
   com teste de regressão); manifesto registrava 1 página para etiquetas com nota fiscal.
 
+## Etapa 4 — entregue
+
+- `@adapter/whatsapp`: interface de provedor, provedor simulado (só dev/teste), bloqueio explícito do
+  Adapter Connect até o contrato existir, normalização E.164.
+- `@adapter/notifications`: outbox idempotente com lease e SKIP LOCKED, retries só quando o envio não
+  ocorreu, UNKNOWN para resultado incerto, reconciliação manual; envio de lote com permissões por tipo;
+  resumo do lote e do dia a partir de dados reais; agendamentos com ocorrência única, tolerância de 60 min,
+  MISSED, vigência a partir da ativação e execução idempotente (lote não é duplicado nem regenerado).
+- Migration 4: vigência de agendamento, lease/provedor da outbox, autor da verificação do destinatário.
+- API: `/whatsapp/status`, CRUD `/recipients` + `/verify`, `POST /batches/:id/send`, `GET /deliveries`,
+  `POST /deliveries/:id/resolve`, CRUD `/schedules`, `/schedules/:id/run`, `/schedules/:id/runs`.
+- Worker: ticks do agendador (1 min) e da outbox (15 s); CLI `pnpm notifications:once`.
+- Web: telas **WhatsApp** (provedor, destinatários, verificação, histórico e reconciliação) e
+  **Agendamentos**; envio de lote pelo detalhe do lote.
+- E2E no navegador com provedor simulado: cadastrar/verificar destinatário → enviar lote → fila →
+  histórico; criar/ativar/disparar agendamento → execução → resumo enviado.
+
 ## Pendências reais e limitações conhecidas
+
+- **WhatsApp real bloqueado**: falta o contrato do Adapter Connect (ver whatsapp-agendamentos.md). Sem ele,
+  produção roda com `WHATSAPP_PROVIDER=disabled` e as mensagens aguardam na fila.
+- Verificação de destinatário é por atestação do OWNER; verificação por código depende do provedor real.
 
 - **Etiquetas não homologadas**: falta conferir PDF real, leitura do código na impressora e presença de
   nota fiscal no PDF (roteiro em expedicao.md). Modo `chunk` deve permanecer desligado até lá.
@@ -92,9 +113,8 @@ testes e build passando.
   OAuth e sincronização; não há seed SQL direto (evita dados inconsistentes e usuários com senha padrão).
 - Rate limit falha aberto se o Redis cair (`/health/ready` acusa); o bloqueio por tentativas no banco continua.
 
-## Próxima etapa (4) — dependências e riscos
+## Próxima etapa (5) — escopo
 
-- WhatsApp: inspecionar o contrato real do Adapter Connect (URL, autenticação, instância, formato de envio
-  de texto/documento e resposta) — **necessário acesso/documentação do serviço**. Sem isso, apenas o
-  provedor mock (dev/testes) e a interface ficam prontos; integração real bloqueada.
-- Alternativa Meta Cloud API exige conta Business, número verificado e templates aprovados.
+- Dashboard com métricas reais e horário da última sincronização; relatório de vendas (pedidos distintos,
+  unidades, produtos, faturamento bruto, cancelamentos, etiquetas disponíveis/pendentes; inclui Full) com
+  exportação CSV; auditoria ampliada; testes de segurança e E2E automatizado.

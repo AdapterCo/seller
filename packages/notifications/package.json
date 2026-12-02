@@ -1,0 +1,25 @@
+{
+  "name": "@adapter/notifications",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@adapter/db": "workspace:*",
+    "@adapter/expedition": "workspace:*",
+    "@adapter/shared": "workspace:*",
+    "@adapter/storage": "workspace:*",
+    "@adapter/whatsapp": "workspace:*"
+  },
+  "devDependencies": {
+    "@adapter/mercadolivre": "workspace:*",
+    "vitest": "4.1.12"
+  }
+}

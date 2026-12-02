@@ -41,12 +41,18 @@ importers:
       '@adapter/mercadolivre':
         specifier: workspace:*
         version: link:../../packages/integrations/mercadolivre
+      '@adapter/notifications':
+        specifier: workspace:*
+        version: link:../../packages/notifications
       '@adapter/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@adapter/storage':
         specifier: workspace:*
         version: link:../../packages/storage
+      '@adapter/whatsapp':
+        specifier: workspace:*
+        version: link:../../packages/integrations/whatsapp
       '@fastify/cookie':
         specifier: 11.1.5
         version: 11.1.5
@@ -139,12 +145,18 @@ importers:
       '@adapter/mercadolivre':
         specifier: workspace:*
         version: link:../../packages/integrations/mercadolivre
+      '@adapter/notifications':
+        specifier: workspace:*
+        version: link:../../packages/notifications
       '@adapter/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@adapter/storage':
         specifier: workspace:*
         version: link:../../packages/storage
+      '@adapter/whatsapp':
+        specifier: workspace:*
+        version: link:../../packages/integrations/whatsapp
       '@prisma/adapter-pg':
         specifier: 7.10.1
         version: 7.10.1
@@ -239,6 +251,37 @@ importers:
       tsx:
         specifier: 4.23.15
         version: 4.23.15
+      vitest:
+        specifier: 4.1.12
+        version: 4.1.12(@types/node@24.19.4)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/integrations/whatsapp:
+    devDependencies:
+      vitest:
+        specifier: 4.1.12
+        version: 4.1.12(@types/node@24.19.4)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/notifications:
+    dependencies:
+      '@adapter/db':
+        specifier: workspace:*
+        version: link:../db
+      '@adapter/expedition':
+        specifier: workspace:*
+        version: link:../expedition
+      '@adapter/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@adapter/storage':
+        specifier: workspace:*
+        version: link:../storage
+      '@adapter/whatsapp':
+        specifier: workspace:*
+        version: link:../integrations/whatsapp
+    devDependencies:
+      '@adapter/mercadolivre':
+        specifier: workspace:*
+        version: link:../integrations/mercadolivre
       vitest:
         specifier: 4.1.12
         version: 4.1.12(@types/node@24.19.4)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))

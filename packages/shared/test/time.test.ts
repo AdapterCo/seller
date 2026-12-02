@@ -24,3 +24,13 @@ describe("períodos no fuso da organização", () => {
     expect(() => localDayRangeUtc("2026-12-10", "2026-12-01", "America/Sao_Paulo")).toThrow();
   });
 });
+
+describe("horário local", () => {
+  it("08:00 em São Paulo é 11:00 UTC e partes locais batem", async () => {
+    const { localTimeToUtc, localParts } = await import("../src/time");
+    const d = localTimeToUtc("2026-12-01", 8, 0, "America/Sao_Paulo");
+    expect(d.toISOString()).toBe("2026-12-01T11:00:00.000Z");
+    expect(localParts(d, "America/Sao_Paulo")).toEqual({ day: "2026-12-01", isoWeekday: 2, time: "08:00" });
+    expect(localParts(new Date("2026-12-07T02:30:00Z"), "America/Sao_Paulo")).toEqual({ day: "2026-12-06", isoWeekday: 7, time: "23:30" });
+  });
+});

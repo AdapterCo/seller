@@ -6,18 +6,21 @@
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=../../.env src/index.ts",
     "start": "node dist/index.js",
-    "build": "node ../../infra/scripts/bundle.mjs src/index.ts src/cli/sync-once.ts src/cli/batches-once.ts",
+    "build": "node ../../infra/scripts/bundle.mjs src/index.ts src/cli/sync-once.ts src/cli/batches-once.ts src/cli/notifications-once.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "sync:once": "tsx --env-file-if-exists=../../.env src/cli/sync-once.ts",
-    "batches:once": "tsx --env-file-if-exists=../../.env src/cli/batches-once.ts"
+    "batches:once": "tsx --env-file-if-exists=../../.env src/cli/batches-once.ts",
+    "notifications:once": "tsx --env-file-if-exists=../../.env src/cli/notifications-once.ts"
   },
   "dependencies": {
     "@adapter/db": "workspace:*",
     "@adapter/expedition": "workspace:*",
     "@adapter/mercadolivre": "workspace:*",
+    "@adapter/notifications": "workspace:*",
     "@adapter/shared": "workspace:*",
     "@adapter/storage": "workspace:*",
+    "@adapter/whatsapp": "workspace:*",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "bullmq": "5.81.6",

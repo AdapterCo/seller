@@ -22,7 +22,8 @@
     "dev:db": "pnpm --filter @adapter/db run dev:db",
     "sync:once": "pnpm --filter @adapter/worker run sync:once",
     "fake:ml": "pnpm --filter @adapter/mercadolivre run fake:server",
-    "batches:once": "pnpm --filter @adapter/worker run batches:once"
+    "batches:once": "pnpm --filter @adapter/worker run batches:once",
+    "notifications:once": "pnpm --filter @adapter/worker run notifications:once"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -10,6 +10,8 @@ import { BatchesPage } from "./pages/Batches";
 import { ExpeditionPage } from "./pages/Expedition";
 import { LoginPage } from "./pages/Login";
 import { SalesPage } from "./pages/Sales";
+import { SchedulesPage } from "./pages/Schedules";
+import { WhatsAppPage } from "./pages/WhatsApp";
 import { SettingsPage } from "./pages/Settings";
 import { useAuth } from "./services/auth";
 
@@ -68,6 +70,15 @@ export function App() {
         <Route path="/lotes" element={<BatchesPage />} />
         <Route path="/lotes/:batchId" element={<BatchDetailPage />} />
         <Route path="/contas" element={<AccountsPage />} />
+        <Route
+          path="/whatsapp"
+          element={
+            <RequirePermission permission="shipping:operate">
+              <WhatsAppPage />
+            </RequirePermission>
+          }
+        />
+        <Route path="/agendamentos" element={<SchedulesPage />} />
         <Route path="/configuracoes" element={<SettingsPage />} />
         <Route
           path="/auditoria"

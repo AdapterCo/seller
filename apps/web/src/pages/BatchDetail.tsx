@@ -4,6 +4,7 @@ import { Alert, Button, Card, Field, Loading, formatDateTime } from "../componen
 import { api, BATCH_STATUS_LABEL, FILE_KIND_LABEL, fileUrl, type BatchDetail } from "../services/api";
 import { useAuth } from "../services/auth";
 import { batchBadge } from "./Batches";
+import type { Recipient } from "./WhatsApp";
 
 const ITEM_STATUS_LABEL = { PENDING: "Pendente", GENERATED: "Gerada", FAILED: "Falhou", INVALIDATED: "Invalidada" } as const;
 
@@ -22,6 +23,10 @@ export function BatchDetailPage() {
   const [reprintOpen, setReprintOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [reprintKey, setReprintKey] = useState(() => crypto.randomUUID());
+  const [sendOpen, setSendOpen] = useState(false);
+  const [recipients, setRecipients] = useState<Recipient[]>([]);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [ack, setAck] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -145,6 +150,19 @@ export function BatchDetailPage() {
               Confirmar impressão
             </Button>
           ) : null}
+          {batch.counts.generated > 0 && can("shipping:operate") && !sendOpen ? (
+            <Button
+              variant="secondary"
+              onClick={async () => {
+                const r = (await api<{ items: Recipient[] }>("GET", "/recipients")).items.filter((x) => x.status === "VERIFIED");
+                setRecipients(r);
+                setChosen(r.map((x) => x.id));
+                setSendOpen(true);
+              }}
+            >
+              Enviar pelo WhatsApp…
+            </Button>
+          ) : null}
           {batch.counts.generated > 0 && can("labels:reprint") && !reprintOpen ? (
             <Button variant="ghost" onClick={() => setReprintOpen(true)}>
               Reimprimir…
@@ -153,6 +171,40 @@ export function BatchDetailPage() {
         </div>
         {files.some((f) => !f.canDownload) ? <p className="muted small">Seu papel não permite baixar etiquetas (contêm dados de destinatários).</p> : null}
         {expired.length > 0 && files.length === 0 ? <p className="muted small">Arquivos expirados pela política de retenção. Use “Reimprimir” para gerar novamente.</p> : null}
+        {sendOpen ? (
+          <form
+            className="send-box"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void action(
+                "send",
+                () => api("POST", `/batches/${batchId}/send`, { body: { recipientIds: chosen, acknowledgeReview: ack } }),
+                "Mensagens enfileiradas. Acompanhe na tela WhatsApp.",
+              ).then(() => setSendOpen(false));
+            }}
+          >
+            {recipients.length === 0 ? <p className="muted small">Nenhum destinatário verificado. Cadastre e verifique na tela WhatsApp.</p> : null}
+            {recipients.map((r) => (
+              <label key={r.id} className="check">
+                <input type="checkbox" checked={chosen.includes(r.id)} onChange={() => setChosen(chosen.includes(r.id) ? chosen.filter((x) => x !== r.id) : [...chosen, r.id])} /> {r.name}{" "}
+                <span className="muted small">{r.canReceiveLabels ? "(resumo, separação e etiquetas)" : "(resumo e separação — sem etiquetas)"}</span>
+              </label>
+            ))}
+            {batch.errorSummary ? (
+              <label className="check">
+                <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /> Revisei o aviso deste lote e quero enviar mesmo assim
+              </label>
+            ) : null}
+            <div className="form-actions">
+              <Button type="submit" loading={busy === "send"} disabled={chosen.length === 0}>
+                Enviar
+              </Button>
+              <Button type="button" variant="ghost" onClick={() => setSendOpen(false)}>
+                Cancelar
+              </Button>
+            </div>
+          </form>
+        ) : null}
         {reprintOpen ? (
           <form className="form-grid" onSubmit={reprint}>
             <Field id="reprint-reason" label="Motivo da reimpressão (registrado na auditoria)" value={reason} minLength={5} maxLength={300} required onChange={(e) => setReason(e.target.value)} />

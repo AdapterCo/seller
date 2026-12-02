@@ -22,6 +22,9 @@ import { marketplaceRoutes } from "./marketplace/routes";
 import { orderRoutes } from "./orders/routes";
 import { batchRoutes, type BatchQueue } from "./batches/routes";
 import { fileRoutes } from "./batches/files";
+import { whatsappRoutes } from "./whatsapp/routes";
+import { scheduleRoutes } from "./schedules/routes";
+import { createWhatsAppProvider, type WhatsAppProvider } from "@adapter/whatsapp";
 import { LocalStorage, type Storage } from "@adapter/storage";
 import type { FetchLike } from "@adapter/mercadolivre";
 import authPlugin from "./plugins/auth";
@@ -41,6 +44,7 @@ export interface AppDeps {
   /** Fila de geração de lotes (BullMQ); null sem Redis. */
   batchQueue?: BatchQueue | null;
   storage?: Storage;
+  whatsapp?: WhatsAppProvider;
 }
 
 declare module "fastify" {
@@ -49,12 +53,13 @@ declare module "fastify" {
     syncQueue: SyncQueue | null;
     batchQueue: BatchQueue | null;
     storage: Storage;
+    whatsapp: WhatsAppProvider;
   }
 }
 
 export const API_PREFIX = "/api/v1";
 
-export async function buildApp({ config, db, redis = null, logger, syncQueue = null, mlFetch, batchQueue = null, storage }: AppDeps): Promise<FastifyInstance> {
+export async function buildApp({ config, db, redis = null, logger, syncQueue = null, mlFetch, batchQueue = null, storage, whatsapp }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
     logger: logger ?? {
       level: config.env.LOG_LEVEL,
@@ -87,6 +92,7 @@ export async function buildApp({ config, db, redis = null, logger, syncQueue = n
   app.decorate("syncQueue", syncQueue);
   app.decorate("batchQueue", batchQueue);
   app.decorate("storage", storage ?? new LocalStorage(config.env.STORAGE_PATH));
+  app.decorate("whatsapp", whatsapp ?? createWhatsAppProvider(config.env));
 
   registerErrorHandling(app);
 
@@ -141,6 +147,8 @@ export async function buildApp({ config, db, redis = null, logger, syncQueue = n
       await api.register(orderRoutes);
       await api.register(batchRoutes);
       await api.register(fileRoutes);
+      await api.register(whatsappRoutes);
+      await api.register(scheduleRoutes);
       api.get("/openapi.json", { schema: { hide: true } }, async () => app.swagger());
     },
     { prefix: API_PREFIX },

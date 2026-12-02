@@ -46,6 +46,11 @@ const mlSchema = z.object({
   INITIAL_IMPORT_DAYS: z.coerce.number().int().min(1).max(60).default(7),
 });
 
+/** WhatsApp: mock só em dev/testes; adapter_connect bloqueado até o contrato ser validado. */
+const whatsappSchema = z.object({
+  WHATSAPP_PROVIDER: z.enum(["disabled", "mock", "adapter_connect"]).default("disabled"),
+});
+
 /** Etiquetas e arquivos privados. */
 const filesSchema = z.object({
   STORAGE_PATH: z.string().min(1).default("./storage"),
@@ -71,6 +76,7 @@ export function mlConfigured(env: { ML_CLIENT_ID?: string; ML_CLIENT_SECRET?: st
 export const apiEnvSchema = baseSchema
   .extend(mlSchema.shape)
   .extend(filesSchema.shape)
+  .extend(whatsappSchema.shape)
   .extend({
     APP_URL: z.url(),
     API_HOST: z.string().default("0.0.0.0"),
@@ -110,6 +116,7 @@ export type ApiEnv = z.infer<typeof apiEnvSchema>;
 export const workerEnvSchema = baseSchema
   .extend(mlSchema.shape)
   .extend(filesSchema.shape)
+  .extend(whatsappSchema.shape)
   .extend({
     REDIS_URL: z.string().refine((v) => /^rediss?:\/\//.test(v), "deve ser uma URL redis://"),
     TOKEN_ENCRYPTION_KEY: tokenKey,
@@ -123,6 +130,7 @@ export type WorkerEnv = z.infer<typeof workerEnvSchema>;
 export const syncCliEnvSchema = baseSchema
   .extend(mlSchema.shape)
   .extend(filesSchema.shape)
+  .extend(whatsappSchema.shape)
   .extend({ TOKEN_ENCRYPTION_KEY: tokenKey })
   .superRefine(checkMl);
 

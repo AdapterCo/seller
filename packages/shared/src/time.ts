@@ -47,3 +47,30 @@ export function isValidDay(day: string): boolean {
   const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
   return d.toISOString().slice(0, 10) === day;
 }
+
+/** Horário local (dia AAAA-MM-DD, hora, minuto) no fuso → instante UTC. */
+export function localTimeToUtc(day: string, hour: number, minute: number, timeZone: string): Date {
+  const m = DATE_RE.exec(day);
+  if (!m) throw new Error("Data deve estar no formato AAAA-MM-DD");
+  const guess = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), hour, minute);
+  let utc = guess - tzOffsetMs(new Date(guess), timeZone);
+  utc = guess - tzOffsetMs(new Date(utc), timeZone);
+  return new Date(utc);
+}
+
+/** Partes locais de um instante: dia AAAA-MM-DD, dia da semana ISO (1=seg … 7=dom), HH:MM. */
+export function localParts(date: Date, timeZone: string): { day: string; isoWeekday: number; time: string } {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  const weekdays: Record<string, number> = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 };
+  return { day: `${get("year")}-${get("month")}-${get("day")}`, isoWeekday: weekdays[get("weekday")] ?? 0, time: `${get("hour")}:${get("minute")}` };
+}

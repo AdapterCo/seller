@@ -20,7 +20,9 @@ import pino from "pino";
 import { purgeExpired } from "./processors/maintenance";
 import { dispatchSync, runSyncJob, type JobQueue } from "./processors/sync";
 import { recoverBatches, runGenerateJob, type BatchJobQueue } from "./processors/batches";
-import { purgeExpiredFiles } from "@adapter/expedition";
+import { processBatch, purgeExpiredFiles } from "@adapter/expedition";
+import { createWhatsAppProvider } from "@adapter/whatsapp";
+import { outboxTick, scheduleTick } from "./processors/notifications";
 import { LocalStorage } from "@adapter/storage";
 import type { GenerateBatchJob } from "@adapter/shared/queues";
 
@@ -77,6 +79,7 @@ async function main() {
 
   const syncQueue = new Queue(QUEUES.sync, queueOpts);
   const batchQueues: Queue[] = [];
+  let batchProcessor: ((tenantId: string, batchId: string) => Promise<unknown>) | null = null;
   if (mlConfigured(env)) {
     const http = new MlHttpClient({ baseUrl: env.ML_API_URL });
     const tokens = new TokenService(db, parseKeyRing(env.TOKEN_ENCRYPTION_KEY), http, {
@@ -123,7 +126,7 @@ async function main() {
     const batchQueue = new Queue(QUEUES.batches, queueOpts);
     batchQueues.push(batchQueue);
     await batchQueue.upsertJobScheduler(JOBS.batchRecovery, { every: 120_000 }, { name: JOBS.batchRecovery, opts: { removeOnComplete: 20, removeOnFail: 50 } });
-    const generateDeps = {
+    const generateDepsLocal = {
       db,
       storage,
       api: deps.api,
@@ -136,13 +139,14 @@ async function main() {
         volumeMaxBytes: Math.floor(env.LABEL_PDF_VOLUME_MAX_MB * 1024 * 1024),
       },
     };
+    batchProcessor = (tenantId, batchId) => processBatch(generateDepsLocal, { tenantId, batchId });
     workers.push(
       new Worker(
         QUEUES.batches,
         async (job) => {
           if (job.name === JOBS.batchRecovery) return { requeued: await recoverBatches(db, batchQueue as unknown as BatchJobQueue) };
           if (job.name === JOBS.generateBatch) {
-            const outcome = await runGenerateJob(generateDeps, job.data as GenerateBatchJob);
+            const outcome = await runGenerateJob(generateDepsLocal, job.data as GenerateBatchJob);
             log.info({ batchId: (job.data as GenerateBatchJob).batchId, ...outcome }, "lote processado");
             return outcome;
           }
@@ -157,6 +161,34 @@ async function main() {
     await syncQueue.removeJobScheduler(JOBS.reconcileDispatch);
     log.warn("Integração Mercado Livre não configurada: sincronização desativada");
   }
+
+  // ── Notificações: agendamentos + outbox WhatsApp (independem do Mercado Livre para o resumo) ──
+  const provider = createWhatsAppProvider(env);
+  if (!provider.enabled) log.warn({ provider: provider.name, reason: provider.disabledReason }, "WhatsApp desabilitado: mensagens ficam na fila");
+  const notificationsQueue = new Queue(QUEUES.notifications, queueOpts);
+  await notificationsQueue.upsertJobScheduler(JOBS.scheduleTick, { every: 60_000 }, { name: JOBS.scheduleTick, opts: { removeOnComplete: 20, removeOnFail: 50 } });
+  await notificationsQueue.upsertJobScheduler(JOBS.outboxTick, { every: 15_000 }, { name: JOBS.outboxTick, opts: { removeOnComplete: 20, removeOnFail: 50 } });
+  const notifDeps = {
+    db,
+    storage,
+    provider,
+    processBatch: async (tenantId: string, batchId: string): Promise<unknown> => {
+      if (!batchProcessor) throw new Error("Integração Mercado Livre não configurada: lotes agendados indisponíveis");
+      return batchProcessor(tenantId, batchId);
+    },
+  };
+  workers.push(
+    new Worker(
+      QUEUES.notifications,
+      async (job) => {
+        if (job.name === JOBS.scheduleTick) return scheduleTick(notifDeps);
+        if (job.name === JOBS.outboxTick) return outboxTick(notifDeps);
+        throw new Error(`job desconhecido: ${job.name}`);
+      },
+      // concurrency 1: ticks nunca se sobrepõem neste processo (entre processos: leases/claims no banco).
+      { ...queueOpts, concurrency: 1 },
+    ),
+  );
 
   for (const w of workers) {
     w.on("failed", (job, err) => log.error({ queue: w.name, job: job?.name, attempts: job?.attemptsMade, err: err.message }, "job falhou"));
@@ -180,6 +212,7 @@ async function main() {
       await maintenance.close();
       await syncQueue.close();
       await Promise.all(batchQueues.map((q) => q.close()));
+      await notificationsQueue.close();
       await connection.quit();
       await db.$disconnect();
     } finally {
