@@ -124,7 +124,7 @@ async function seed() {
   check(auth.searchParams.get("code_challenge_method") === "S256", "OAuth com PKCE S256");
   const cb = await c.call("GET", `/oauth/mercadolivre/callback?code=fixture-code&state=${auth.searchParams.get("state")}`);
   const location = cb.headers.get("location") ?? "";
-  check(cb.status === 302 && location.includes("resultado=conectada"), "callback OAuth conecta a conta");
+  check(cb.status === 303 && location.includes("resultado=conectada"), `callback OAuth conecta a conta (${cb.status} ${new URL(location || ORIGIN).searchParams.get("resultado")})`);
 
   const { items: accounts } = await c.json("GET", "/accounts");
   check(accounts.length === 1 && accounts[0].status === "ACTIVE", "conta ativa");
