@@ -24,15 +24,14 @@ rede desviam tráfego entre projetos.
 1. Cloudflare: registro `seller` apontando para a VPS, SSL **Full (strict)**, certificado de origem que
    cubra `seller.adapterco.com.br`.
 2. Colocar o certificado como `seller.pem`/`seller.key` na pasta de certificados do gateway.
-3. Incluir [infra/nginx/seller-gateway.conf](../infra/nginx/seller-gateway.conf) na configuração do gateway.
-   **Pendente**: a configuração parece estar na imagem; confirmar como o VitDoor a gera. Não editar dentro
-   do contêiner (a mudança se perde).
-4. `nginx -t` antes de recarregar. O gateway atende outros sites.
+3. Copiar [infra/nginx/seller-gateway.conf](../infra/nginx/seller-gateway.conf) para
+   `/opt/vitdoor/gateway/adapter-seller.conf` e acrescentar o `COPY` no `Dockerfile` do gateway, como em
+   `pixelvec.conf`.
+4. Reconstruir o gateway, rodar `nginx -t` na imagem nova e só então recriar o contêiner (poucos segundos
+   fora do ar para todos os sites).
 
-IP do visitante: conferido, o gateway já reconhece os IPs da Cloudflare (`CF-Connecting-IP`), então
-`TRUST_PROXY=2` registra o IP real. O gateway carrega `/etc/nginx/conf.d/*.conf` e já hospeda outro
-projeto em `pixelvec.conf`. Pendente: origem desse arquivo, conteúdo de `cloudflare-origin-only.conf`
-(restrição de acesso a replicar no nosso site) e domínios cobertos por `origin.pem`.
+Conferido em 02/12/2026: `origin.pem` só cobre `vitdoor.com.br` (por isso o certificado próprio); o gateway
+reconhece o IP real e recusa acessos fora da Cloudflare (`$cloudflare_origin`), regra replicada no nosso site.
 
 ## Instalação
 
