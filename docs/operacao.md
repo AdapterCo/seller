@@ -48,32 +48,29 @@ docker compose logs -f --tail=100 api worker
 
 ## Backup
 
-Postgres (diário, cifrado; manter fora da VPS):
+`infra/scripts/backup.sh` gera banco + arquivos privados cifrados (gpg), manifesto e checksums. Agende
+diariamente e copie para **fora da VPS**; a retenção das cópias fica a cargo do operador.
 
 ```bash
-docker compose exec -T postgres pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc \
-  | gpg --symmetric --cipher-algo AES256 -o "backup-$(date +%F).dump.gpg"
+BACKUP_PASSPHRASE_FILE=/root/.adapter-seller-backup-pass infra/scripts/backup.sh /srv/backups/adapter-seller
+# ou BACKUP_GPG_RECIPIENT=<chave pública>
 ```
 
-Arquivos privados (etapa 3 em diante) — volume `storage`:
+O `.env` **não** entra no backup: guarde `TOKEN_ENCRYPTION_KEY`, `SESSION_SECRET` e a senha do backup
+num cofre separado. Redis também não entra (filas são reconstruídas; a outbox está no Postgres).
+
+## Restauração
+
+Substitui banco, arquivos e filas. Em produção exige autorização e um backup prévio do estado atual.
+Antes de alterar dados, o script confere checksums, decifra e lê os dois arquivos.
 
 ```bash
-docker run --rm -v adapter-seller_storage:/data:ro alpine tar -C /data -czf - . \
-  | gpg --symmetric --cipher-algo AES256 -o "storage-$(date +%F).tgz.gpg"
+BACKUP_PASSPHRASE_FILE=/root/.adapter-seller-backup-pass infra/scripts/restore.sh /srv/backups/adapter-seller/adapter-seller-AAAAMMDD-HHMMSSZ
 ```
 
-A chave de criptografia de tokens **não** vai junto do backup do banco.
-
-## Restauração (testar periodicamente em ambiente separado)
-
-```bash
-docker compose stop api worker
-gpg -d backup-AAAA-MM-DD.dump.gpg | docker compose exec -T postgres \
-  pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner
-docker compose up -d
-```
-
-O procedimento de restauração ainda **não foi testado** (pendência da etapa 6).
+Testado no CI (job `stack`) com perda total dos volumes e o mesmo `.env`; **não** testado na VPS nem com
+volume de produção. Mensagens enviadas após o backup voltam a constar como pendentes: antes de restaurar
+com WhatsApp real ativo, revise as entregas para não reenviar.
 
 ## Cuidados
 

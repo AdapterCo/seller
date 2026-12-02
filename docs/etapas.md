@@ -10,7 +10,7 @@ testes e build passando.
 | 3 | Elegibilidade, lotes, união de PDF, storage, lista de separação, Expedição | **Concluída** (não homologada com conta real/impressora) |
 | 4 | WhatsApp provider, outbox, destinatários, agendamentos | **Concluída** (envio real bloqueado: contrato do Adapter Connect pendente) |
 | 5 | Dashboard, relatórios, auditoria ampliada, retenção, testes de segurança e E2E | **Concluída** |
-| 6 | Compose produção final, documentação, backup/restore testado, homologação | Pendente |
+| 6 | Compose produção, documentação, backup/restore testado, checklist de homologação | **Concluída** (homologação real pendente) |
 
 ## Etapa 1 — entregue
 
@@ -107,6 +107,16 @@ testes e build passando.
 - Testes: 182 no total (api 62, mercadolivre 38, expedition 18, shared 19, notifications 15,
   whatsapp 12, storage 9, worker 5, web 4).
 
+## Etapa 6 — entregue
+
+- CI `stack`: compose de desenvolvimento, imagens e compose de produção, healthchecks, OAuth simulado,
+  importação e lote via Redis/BullMQ, downloads, logs sem segredos.
+- `infra/scripts/backup.sh`, `restore.sh`, `wait-healthy.sh`; perda total e restauração testadas no CI.
+- Coleção Postman gerada do OpenAPI ([postman/](postman/README.md)), com teste contra desatualização.
+- [homologacao.md](homologacao.md): relatório da validação automatizada e checklist real.
+- **Bug corrigido**: a regra `storage/` do `.gitignore` excluía `packages/storage` do Git; clones dos
+  commits até `47bac96` não compilam.
+
 ## Pendências reais e limitações conhecidas
 
 - **WhatsApp real bloqueado**: falta o contrato do Adapter Connect (ver whatsapp-agendamentos.md). Sem ele,
@@ -120,11 +130,7 @@ testes e build passando.
   validado contra o simulador. Roteiro de homologação em integracao-mercadolivre.md.
 - Limites de paginação e de taxa da API não estão documentados; adotados valores conservadores.
 - "Desconectar" não revoga o grant no Mercado Livre (endpoint não confirmado); o vendedor revoga no painel.
-- **Docker não foi executado** neste ambiente (indisponível na máquina de desenvolvimento): Dockerfile e
-  compose estão escritos e revisados, mas `docker compose build/up` ainda precisa ser validado.
-- **Redis não testado de ponta a ponta**: o worker BullMQ e o rate limit com store Redis não rodaram contra
-  um Redis real (o processador de limpeza é testado diretamente contra o Postgres). Validar com
-  `compose.dev.yaml`.
+- Docker, Redis e backup/restauração validados só no GitHub Actions; VPS, Traefik/TLS e carga real não testados.
 - Sem envio de e-mail: convites são links copiados pelo OWNER. Não há recuperação de senha por e-mail;
   enquanto isso, um OWNER pode remover e reconvidar o usuário.
 - Isolamento é aplicado na aplicação (todas as consultas filtram `tenant_id`) e reforçado por FKs compostas;
@@ -139,10 +145,3 @@ testes e build passando.
   no navegador. Não há E2E de navegador automatizado (Playwright) no CI.
 - Banco de desenvolvimento local criado antes da correção de fuso tem registros antigos deslocados
   em 3 h (dados fictícios); recriar `.data/postgres` se incomodar.
-
-## Próxima etapa (6) — escopo
-
-- Validar `docker compose build/up` (produção e dev), Redis/BullMQ de ponta a ponta, healthchecks.
-- Backup e restauração testados (Postgres + arquivos + chave de criptografia), procedimento documentado.
-- Coleção Postman sem segredos, checklist e relatório de homologação (Mercado Livre real, impressora,
-  Adapter Connect) — homologação real depende das credenciais/contrato do usuário.

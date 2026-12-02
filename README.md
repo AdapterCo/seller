@@ -5,11 +5,11 @@ listas de separação e etiquetas oficiais agrupadas em PDF, entregues pelo What
 "Adapter Seller" é nome provisório — o branding é configurável (`APP_NAME`).
 pt-BR, BRL, fuso padrão `America/Sao_Paulo`.
 
-> **Estado atual: Etapas 1 a 5 concluídas** (fundação e multiempresa; Mercado Livre via OAuth e
+> **Estado atual: Etapas 1 a 6 concluídas** (fundação e multiempresa; Mercado Livre via OAuth e
 > sincronização; lotes de etiquetas, PDF único e separação; WhatsApp com fila, destinatários e
 > agendamentos; dashboard, relatórios com CSV, auditoria ampliada, retenção e testes de segurança/E2E).
 > Mercado Livre **não homologado** (aguardando credenciais) e **envio real de WhatsApp bloqueado**
-> (aguardando contrato do Adapter Connect). Docker/Redis ainda não validados em execução (etapa 6).
+> (aguardando contrato do Adapter Connect). Docker/Redis e backup/restauração validados no CI; homologação real pendente ([checklist](docs/homologacao.md)).
 > Veja [docs/etapas.md](docs/etapas.md) para o plano, o que está pronto e as pendências reais.
 
 ## Stack
@@ -113,6 +113,8 @@ docker compose build
 docker compose up -d   # migrate roda antes de api/worker
 docker compose run --rm api node dist/cli/bootstrap-owner.js --email ... --name ... --org ...
 ```
+
+Coleção Postman: [docs/postman](docs/postman/README.md).
 
 Nenhum deploy foi executado por este repositório. **Nunca** use `docker compose down -v` em produção.
 
