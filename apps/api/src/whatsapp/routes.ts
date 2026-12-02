@@ -7,6 +7,7 @@ import { z } from "zod";
 import { auditFromRequest } from "../audit/service";
 import { pageArgs, pageQuery, toPage } from "../lib/pagination";
 import { authOf } from "../plugins/auth";
+import { whatsappAvailability, whatsappConnectionRoutes } from "./connection";
 
 function mapError(err: unknown): never {
   if (err instanceof NotificationError || err instanceof DeliveryError) {
@@ -35,6 +36,8 @@ const phone = z.string().trim().min(8).max(25).transform((v, ctx) => {
 
 export const whatsappRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
+  await app.register(whatsappConnectionRoutes);
+
   /** Operadores escolhem destinatários ao enviar lotes; OWNER administra. */
   const canListRecipients: preHandlerAsyncHookHandler = async (req) => {
     if (!req.auth) throw Errors.unauthorized();
@@ -52,12 +55,10 @@ export const whatsappRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (req) => {
       const { tenantId } = authOf(req);
-      const health = await app.whatsapp.healthCheck().catch(() => ({ ok: false, detail: "Falha ao consultar o provedor" }));
       const count = (status: "PENDING" | "UNKNOWN" | "FAILED") => db.outboxMessage.count({ where: { tenantId, status } });
       return {
         provider: app.whatsapp.name,
-        enabled: app.whatsapp.enabled,
-        detail: app.whatsapp.disabledReason ?? health.detail,
+        ...(await whatsappAvailability(db, app.whatsapp, tenantId)),
         pending: await count("PENDING"),
         unknown: await count("UNKNOWN"),
         failed: await count("FAILED"),
@@ -184,7 +185,7 @@ export const whatsappRoutes: FastifyPluginAsyncZod = async (app) => {
         targetId: req.params.batchId,
         metadata: { messages: res.messages, created: res.created, acknowledgedReview: req.body.acknowledgeReview },
       });
-      return reply.status(202).send({ ...res, providerEnabled: app.whatsapp.enabled });
+      return reply.status(202).send({ ...res, providerEnabled: (await whatsappAvailability(db, app.whatsapp, tenantId)).enabled });
     },
   );
 

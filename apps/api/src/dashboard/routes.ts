@@ -1,6 +1,7 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { authOf } from "../plugins/auth";
+import { whatsappAvailability } from "../whatsapp/connection";
 import { reportFilters, resolveReportQuery, runReport } from "../reports/routes";
 import { salesReport } from "../reports/service";
 
@@ -123,7 +124,7 @@ export const dashboardRoutes: FastifyPluginAsyncZod = async (app) => {
           attention,
           recent: recent.map((b) => ({ id: b.id, number: b.number, status: b.status, kind: b.kind, shipmentCount: b.shipmentCount, createdAt: b.createdAt })),
         },
-        deliveries: { enabled: app.whatsapp.enabled, pending: outboxCount("PENDING", "SENDING"), unknown: outboxCount("UNKNOWN"), failed: outboxCount("FAILED") },
+        deliveries: { enabled: (await whatsappAvailability(db, app.whatsapp, tenantId)).enabled, pending: outboxCount("PENDING", "SENDING"), unknown: outboxCount("UNKNOWN"), failed: outboxCount("FAILED") },
       };
     },
   );

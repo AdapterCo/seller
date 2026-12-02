@@ -139,3 +139,16 @@ describe("outbox: retries, UNKNOWN e permissões", () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 });
+
+it("tenantId limita o despacho à organização da conexão", async () => {
+  const a = await readyBatch();
+  const b = await readyBatch();
+  for (const x of [a, b]) {
+    const r = await addRecipient(x.env.db, x.env.tenantId);
+    await queueBatchDelivery(x.env.db, { tenantId: x.env.tenantId, batchId: x.batchId, recipientIds: [r.id] });
+  }
+  const res = await dispatchOutbox({ db: a.env.db, storage, provider: new ScriptedProvider(), tenantId: a.env.tenantId });
+  expect(res.sent).toBe(2);
+  const left = (tenantId: string) => a.env.db.outboxMessage.count({ where: { tenantId, status: "PENDING" } });
+  expect([await left(a.env.tenantId), await left(b.env.tenantId)]).toEqual([0, 2]);
+});

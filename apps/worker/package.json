@@ -23,6 +23,7 @@
     "@adapter/whatsapp": "workspace:*",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "baileys": "7.0.0",
     "bullmq": "5.81.6",
     "ioredis": "5.11.1",
     "pdf-lib": "1.17.1",

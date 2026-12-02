@@ -1,5 +1,6 @@
 import type { Db } from "@adapter/db";
 import { dispatchOutbox, executeScheduleRun, planScheduleRuns, recoverStuckMessages, type DispatchDeps } from "@adapter/notifications";
+import type { WhatsAppProvider } from "@adapter/whatsapp";
 
 export interface NotificationsDeps extends DispatchDeps {
   db: Db;
@@ -37,4 +38,27 @@ export async function outboxTick(deps: NotificationsDeps): Promise<{ recovered: 
     if (r.skippedProviderDisabled || r.sent + r.failed + r.unknown + r.retried + r.cancelled === 0) break;
   }
   return { recovered, sent, failed, unknown };
+}
+
+/**
+ * Conexões próprias por organização (Baileys): uma mensagem por vez, com intervalo variável para
+ * não parecer disparo em massa. Organizações sem conexão mantêm as mensagens na fila.
+ */
+export async function tenantOutboxTick(
+  deps: NotificationsDeps,
+  connected: { tenantId: string; provider: WhatsAppProvider }[],
+  pause: () => Promise<void> = () => new Promise((r) => setTimeout(r, 3000 + Math.random() * 3000)),
+): Promise<{ recovered: number; sent: number; failed: number; unknown: number }> {
+  const total = { recovered: await recoverStuckMessages(deps.db), sent: 0, failed: 0, unknown: 0 };
+  for (const { tenantId, provider } of connected) {
+    for (let i = 0; i < 5; i++) {
+      const r = await dispatchOutbox({ ...deps, provider, tenantId, batchSize: 1, leaseMs: 3 * 60_000 });
+      total.sent += r.sent;
+      total.failed += r.failed;
+      total.unknown += r.unknown;
+      if (r.skippedProviderDisabled || r.sent + r.failed + r.unknown + r.retried + r.cancelled === 0) break;
+      await pause();
+    }
+  }
+  return total;
 }

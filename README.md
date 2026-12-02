@@ -8,8 +8,8 @@ pt-BR, BRL, fuso padrão `America/Sao_Paulo`.
 > **Estado atual: Etapas 1 a 6 concluídas** (fundação e multiempresa; Mercado Livre via OAuth e
 > sincronização; lotes de etiquetas, PDF único e separação; WhatsApp com fila, destinatários e
 > agendamentos; dashboard, relatórios com CSV, auditoria ampliada, retenção e testes de segurança/E2E).
-> Mercado Livre **não homologado** (aguardando credenciais) e **envio real de WhatsApp bloqueado**
-> (aguardando contrato do Adapter Connect). Docker/Redis e backup/restauração validados no CI; homologação real pendente ([checklist](docs/homologacao.md)).
+> Mercado Livre **não homologado** (aguardando credenciais) e **WhatsApp por QR Code não homologado**
+> (falta o teste com chip separado). Docker/Redis e backup/restauração validados no CI; homologação real pendente ([checklist](docs/homologacao.md)).
 > Veja [docs/etapas.md](docs/etapas.md) para o plano, o que está pronto e as pendências reais.
 
 ## Stack
@@ -95,6 +95,7 @@ fluxo completo com simulador do Mercado Livre e WhatsApp mock, verificando ausê
 | `GET /files/:id/download` | etiquetas: OWNER/OPERATOR; separação: todos |
 | `GET /recipients`, `GET /deliveries`, `POST /batches/:id/send` | OWNER, OPERATOR |
 | `POST/PATCH /recipients`, `/recipients/:id/verify`, `/deliveries/:id/resolve` | OWNER |
+| `GET/POST/DELETE /whatsapp/connection` | OWNER |
 | `GET /schedules`, `/schedules/:id/runs`, `GET /whatsapp/status` | todos os papéis |
 | `POST/PATCH/DELETE /schedules` | OWNER; `POST /schedules/:id/run`: OWNER, OPERATOR |
 | `GET /dashboard/summary`, `GET /reports/sales`, `POST /reports/export`, `GET /reports/exports` | todos os papéis |

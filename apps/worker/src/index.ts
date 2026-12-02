@@ -22,7 +22,8 @@ import { dispatchSync, runSyncJob, type JobQueue } from "./processors/sync";
 import { recoverBatches, runGenerateJob, type BatchJobQueue } from "./processors/batches";
 import { processBatch, purgeExpiredFiles } from "@adapter/expedition";
 import { createWhatsAppProvider } from "@adapter/whatsapp";
-import { outboxTick, scheduleTick } from "./processors/notifications";
+import { outboxTick, scheduleTick, tenantOutboxTick } from "./processors/notifications";
+import { silenceConsole, WhatsAppSessions } from "./whatsapp/sessions";
 import { LocalStorage } from "@adapter/storage";
 import type { GenerateBatchJob } from "@adapter/shared/queues";
 
@@ -164,7 +165,16 @@ async function main() {
 
   // ── Notificações: agendamentos + outbox WhatsApp (independem do Mercado Livre para o resumo) ──
   const provider = createWhatsAppProvider(env);
-  if (!provider.enabled) log.warn({ provider: provider.name, reason: provider.disabledReason }, "WhatsApp desabilitado: mensagens ficam na fila");
+  let sessions: WhatsAppSessions | null = null;
+  let sessionsTimer: NodeJS.Timeout | undefined;
+  if (env.WHATSAPP_PROVIDER === "baileys") {
+    silenceConsole();
+    const manager = new WhatsAppSessions({ db, ring: parseKeyRing(env.TOKEN_ENCRYPTION_KEY), workerId, log });
+    sessions = manager;
+    const tick = () => void manager.tick().catch((err: Error) => log.error({ err: err.name }, "falha ao verificar conexões do WhatsApp"));
+    sessionsTimer = setInterval(tick, 5_000);
+    tick();
+  } else if (!provider.enabled) log.warn({ provider: provider.name, reason: provider.disabledReason }, "WhatsApp desabilitado: mensagens ficam na fila");
   const notificationsQueue = new Queue(QUEUES.notifications, queueOpts);
   await notificationsQueue.upsertJobScheduler(JOBS.scheduleTick, { every: 60_000 }, { name: JOBS.scheduleTick, opts: { removeOnComplete: 20, removeOnFail: 50 } });
   await notificationsQueue.upsertJobScheduler(JOBS.outboxTick, { every: 15_000 }, { name: JOBS.outboxTick, opts: { removeOnComplete: 20, removeOnFail: 50 } });
@@ -182,7 +192,7 @@ async function main() {
       QUEUES.notifications,
       async (job) => {
         if (job.name === JOBS.scheduleTick) return scheduleTick(notifDeps);
-        if (job.name === JOBS.outboxTick) return outboxTick(notifDeps);
+        if (job.name === JOBS.outboxTick) return sessions ? tenantOutboxTick(notifDeps, sessions.connected()) : outboxTick(notifDeps);
         throw new Error(`job desconhecido: ${job.name}`);
       },
       // concurrency 1: ticks nunca se sobrepõem neste processo (entre processos: leases/claims no banco).
@@ -206,9 +216,12 @@ async function main() {
     closing = true;
     log.info({ signal }, "encerrando worker");
     clearInterval(heartbeat);
+    clearInterval(sessionsTimer);
+    sessions?.beginStop();
     const timer = setTimeout(() => process.exit(1), 30_000);
     try {
       await Promise.all(workers.map((w) => w.close()));
+      await sessions?.stop();
       await maintenance.close();
       await syncQueue.close();
       await Promise.all(batchQueues.map((q) => q.close()));

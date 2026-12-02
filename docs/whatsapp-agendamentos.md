@@ -1,7 +1,7 @@
 # WhatsApp e agendamentos
 
-Estado: **fila, destinatários, envio de lotes e agendamentos implementados e testados com provedor
-simulado. Envio real BLOQUEADO** até o contrato do Adapter Connect ser fornecido e validado.
+Estado: **fila, destinatários, lotes, agendamentos e conexão por QR Code (Baileys) implementados e
+testados com simulador. Envio real ainda não homologado** (falta o teste com o chip separado).
 
 ## Provedor
 
@@ -12,7 +12,23 @@ Interface `WhatsAppProvider` (`packages/integrations/whatsapp`): `sendText`, `se
 |---|---|
 | `disabled` (padrão) | Nada é enviado; mensagens ficam na fila sem consumir tentativas. |
 | `mock` | Simulado, **apenas desenvolvimento/testes** (recusado em produção). Nenhuma mensagem sai do servidor. |
+| `baileys` | Conexão por QR Code, uma por organização, mantida pelo worker. Não oficial. |
 | `adapter_connect` | **Bloqueado**: nenhum endpoint foi inventado. Ativação exige o contrato real. |
+
+### Baileys (QR Code)
+
+- **Não oficial: o WhatsApp pode bloquear o número.** Use um chip separado, nunca o número da loja.
+- Ativar: `WHATSAPP_PROVIDER=baileys` no `.env`, recriar `api` e `worker`, abrir a tela WhatsApp como
+  administrador e ler o QR Code no celular do chip.
+- A API só grava o pedido; o worker conecta (lease no banco: um worker por organização).
+- QR e chaves ficam no banco, cifrados com `TOKEN_ENCRYPTION_KEY`. Mensagens recebidas não são guardadas.
+- Os logs do Baileys e da libsignal são desligados, porque contêm chaves.
+- Envio um a um, com pausa de 3 a 6 s. Só conta como aceito após a confirmação do servidor do WhatsApp;
+  sem confirmação vira UNKNOWN e não é reenviado sozinho.
+- Queda de rede: tenta de novo sozinho (5 s até 5 min). Aparelho desconectado, número recusado ou conexão
+  aberta em outro lugar: para e mostra o motivo na tela.
+- Depois de restaurar um backup, desconecte e leia o QR Code de novo: as chaves antigas podem falhar.
+- `pnpm notifications:once` não envia pelo Baileys (só o worker tem a conexão).
 
 ### Necessário para integrar o Adapter Connect
 

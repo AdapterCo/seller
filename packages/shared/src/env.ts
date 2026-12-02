@@ -46,9 +46,9 @@ const mlSchema = z.object({
   INITIAL_IMPORT_DAYS: z.coerce.number().int().min(1).max(60).default(7),
 });
 
-/** WhatsApp: mock só em dev/testes; adapter_connect bloqueado até o contrato ser validado. */
+/** WhatsApp: mock só em dev/testes; baileys conecta por QR Code no worker; adapter_connect bloqueado até o contrato. */
 const whatsappSchema = z.object({
-  WHATSAPP_PROVIDER: z.enum(["disabled", "mock", "adapter_connect"]).default("disabled"),
+  WHATSAPP_PROVIDER: z.enum(["disabled", "mock", "adapter_connect", "baileys"]).default("disabled"),
 });
 
 /** Etiquetas e arquivos privados. */

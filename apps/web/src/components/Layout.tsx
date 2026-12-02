@@ -36,62 +36,61 @@ export function Layout() {
       <a className="skip-link" href="#conteudo">
         Ir para o conteúdo
       </a>
-      <header className="sidebar">
-        <div className="brand-row">
-          <Link to="/" className="brand">
-            <img src="/favicon.svg" alt="" width="28" height="28" />
-            {APP_NAME}
-          </Link>
-          <button type="button" className="nav-toggle" aria-expanded={menuOpen} aria-controls="menu" onClick={() => setMenuOpen((v) => !v)}>
-            {menuOpen ? "Fechar" : "Menu"}
+      <header className="topbar">
+        <button type="button" className="nav-toggle" aria-expanded={menuOpen} aria-controls="menu" onClick={() => setMenuOpen((v) => !v)}>
+          {menuOpen ? "Fechar" : "Menu"}
+        </button>
+        <Link to="/" className="brand">
+          <img src="/favicon.svg" alt="" width="30" height="30" />
+          {APP_NAME}
+        </Link>
+        <div className="account-box">
+          {me.memberships.length > 1 ? (
+            <select
+              aria-label="Organização ativa"
+              value={me.tenant.id}
+              disabled={switching}
+              onChange={async (e) => {
+                setSwitching(true);
+                try {
+                  await switchTenant(e.target.value);
+                } finally {
+                  setSwitching(false);
+                }
+              }}
+            >
+              {me.memberships.map((m) => (
+                <option key={m.tenantId} value={m.tenantId}>
+                  {m.tenantName}
+                </option>
+              ))}
+            </select>
+          ) : null}
+          <div className="account-who" title={me.user.email}>
+            <strong>{me.user.name}</strong>
+            <span>
+              {me.memberships.length > 1 ? "" : `${me.tenant.name}, `}
+              {ROLE_LABEL[me.role]}
+            </span>
+          </div>
+          <button type="button" className="sign-out" onClick={() => void logout()}>
+            Sair
           </button>
         </div>
-        <div id="menu" className={`menu ${menuOpen ? "open" : ""}`}>
-          <nav aria-label="Navegação principal">
-            {NAV.map((group, i) => (
-              <div className="nav-group" key={i}>
-                {group
-                  .filter((item) => !item.permission || can(item.permission))
-                  .map((item) => (
-                    <NavLink key={item.to} to={item.to} onClick={() => setMenuOpen(false)}>
-                      {item.label}
-                    </NavLink>
-                  ))}
-              </div>
-            ))}
-          </nav>
-          <div className="account-box">
-            {me.memberships.length > 1 ? (
-              <select
-                aria-label="Organização ativa"
-                value={me.tenant.id}
-                disabled={switching}
-                onChange={async (e) => {
-                  setSwitching(true);
-                  try {
-                    await switchTenant(e.target.value);
-                  } finally {
-                    setSwitching(false);
-                  }
-                }}
-              >
-                {me.memberships.map((m) => (
-                  <option key={m.tenantId} value={m.tenantId}>
-                    {m.tenantName}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <strong>{me.tenant.name}</strong>
-            )}
-            <span title={me.user.email}>{me.user.name}</span>
-            <span className="account-role">{ROLE_LABEL[me.role]}</span>
-            <button type="button" className="sign-out" onClick={() => void logout()}>
-              Sair
-            </button>
-          </div>
-        </div>
       </header>
+      <nav id="menu" className={`menu ${menuOpen ? "open" : ""}`} aria-label="Navegação principal">
+        {NAV.map((group, i) => (
+          <div className="nav-group" key={i}>
+            {group
+              .filter((item) => !item.permission || can(item.permission))
+              .map((item) => (
+                <NavLink key={item.to} to={item.to} onClick={() => setMenuOpen(false)}>
+                  {item.label}
+                </NavLink>
+              ))}
+          </div>
+        ))}
+      </nav>
       <main id="conteudo" className="content">
         <Outlet />
       </main>

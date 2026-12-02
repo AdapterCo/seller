@@ -33,7 +33,7 @@ real (nos contêineres `WHATSAPP_PROVIDER=disabled`) e E2E automatizado de naveg
 - [x] Domínio: `seller.adapterco.com.br`
 - [ ] Destino do DNS e SSL na Cloudflare; inclusão do site no gateway VitDoor ([operacao.md](operacao.md))
 - [ ] Autorização explícita para o deploy na VPS
-- [ ] Contrato do Adapter Connect ([whatsapp-agendamentos.md](whatsapp-agendamentos.md)) e destinatário autorizado
+- [ ] Chip separado para o Baileys ([whatsapp-agendamentos.md](whatsapp-agendamentos.md)) e destinatário autorizado
 - [ ] Impressora térmica 10 × 15 cm e leitor de código
 
 Segredos vão direto para o `.env` da VPS; nunca para Git, chat ou este documento.
@@ -71,12 +71,13 @@ Preencher data, responsável e resultado. Não anexar etiquetas, dados de compra
 | E5 | Cancelamento após gerar lote | item invalidado e alerta | | pendente |
 | E6 | Reimpressão | motivo auditado, sem duplicar envio | | pendente |
 
-### WhatsApp (bloqueado até o contrato)
+### WhatsApp (Baileys, chip separado)
 | # | Verificação | Esperado | Data / responsável | Resultado |
 |---|---|---|---|---|
-| W1 | Envio a destinatário autorizado | resumo, separação e etiquetas recebidos uma vez | | bloqueado |
-| W2 | Destinatário não verificado ou grupo | recusado | | bloqueado |
-| W3 | Provedor fora do ar | nova tentativa sem duplicar nem regenerar lote | | bloqueado |
+| W0 | Ler o QR Code, reiniciar o worker e desconectar | reconecta sozinho; ao desconectar, some do celular | | pendente |
+| W1 | Envio a destinatário autorizado | resumo, separação e etiquetas recebidos uma vez | | pendente |
+| W2 | Destinatário não verificado ou grupo | recusado | | pendente |
+| W3 | Provedor fora do ar | nova tentativa sem duplicar nem regenerar lote | | pendente |
 
 ## 4. Aceite
 

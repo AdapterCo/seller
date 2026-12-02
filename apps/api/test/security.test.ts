@@ -61,6 +61,8 @@ const BODIES: Record<string, object | undefined> = {
   "POST /batches/{batchId}/reprint": { reason: "tentativa cruzada" },
   "POST /batches/{batchId}/confirm-print": {},
   "POST /recipients": { name: "Tentativa", phone: "(11) 91234-5678" },
+  "POST /whatsapp/connection": { acknowledgeRisk: true },
+  "DELETE /whatsapp/connection": undefined,
   "PATCH /recipients/{recipientId}": { canReceiveLabels: true },
   "POST /recipients/{recipientId}/verify": { consentNote: "tentativa cruzada indevida" },
   "POST /batches/{batchId}/send": { acknowledgeReview: true },

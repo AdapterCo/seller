@@ -104,6 +104,13 @@ enum ScheduleRunStatus {
   SKIPPED
 }
 
+enum WhatsAppSessionStatus {
+  DISCONNECTED
+  CONNECTING
+  QR
+  CONNECTED
+}
+
 enum OutboxStatus {
   PENDING
   SENDING
@@ -153,6 +160,8 @@ model Tenant {
   outbox         OutboxMessage[]
   deliveries     DeliveryAttempt[]
   auditLogs      AuditLog[]
+  waSession      WhatsAppSession?
+  waAuthKeys     WhatsAppAuthKey[]
 
   @@map("tenants")
 }
@@ -701,6 +710,38 @@ model DeliveryAttempt {
   @@unique([outboxId, attempt])
   @@index([tenantId])
   @@map("delivery_attempts")
+}
+
+/// Conexão do WhatsApp (Baileys), uma por organização. A API pede (wanted); o worker executa.
+model WhatsAppSession {
+  tenantId    String                @id @map("tenant_id") @db.Uuid
+  wanted      Boolean               @default(false)
+  status      WhatsAppSessionStatus @default(DISCONNECTED)
+  phone       String?
+  /// QR Code cifrado (AAD = wa-qr:tenantId).
+  qrEnc       String?               @map("qr_enc")
+  qrExpiresAt DateTime?             @map("qr_expires_at") @db.Timestamptz(3)
+  lastError   String?               @map("last_error")
+  connectedAt DateTime?             @map("connected_at") @db.Timestamptz(3)
+  lockedBy    String?               @map("locked_by")
+  lockedUntil DateTime?             @map("locked_until") @db.Timestamptz(3)
+  updatedAt   DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("whatsapp_sessions")
+}
+
+/// Credenciais e chaves da sessão, cifradas (AAD = wa:tenantId:key).
+model WhatsAppAuthKey {
+  tenantId String @map("tenant_id") @db.Uuid
+  key      String
+  valueEnc String @map("value_enc")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, key])
+  @@map("whatsapp_auth_keys")
 }
 
 // ───────────────────────── Auditoria ─────────────────────────

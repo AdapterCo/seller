@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Alert, Button, Card, Empty, Field, Loading, formatDateTime } from "../components/ui";
+import { WhatsAppConnection } from "../components/WhatsAppConnection";
 import { api } from "../services/api";
 import { useAuth } from "../services/auth";
 
@@ -46,7 +47,7 @@ const DELIVERY_LABEL: Record<Delivery["status"], string> = {
   CANCELLED: "Cancelada",
 };
 const KIND_LABEL: Record<string, string> = { SUMMARY: "Resumo", LABELS: "Etiquetas", PICKING: "Separação", REPORT: "Relatório" };
-const PROVIDER_LABEL: Record<string, string> = { disabled: "Envio desligado", mock: "Simulador", adapter_connect: "Adapter Connect" };
+const PROVIDER_LABEL: Record<string, string> = { disabled: "Envio desligado", mock: "Simulador", adapter_connect: "Adapter Connect", baileys: "QR Code" };
 const RECIPIENT_STATUS: Record<Recipient["status"], string> = { PENDING_VERIFICATION: "Aguardando verificação", VERIFIED: "Verificado", DISABLED: "Desativado" };
 
 export function WhatsAppPage() {
@@ -116,6 +117,8 @@ export function WhatsAppPage() {
           ) : null}
         </Alert>
       ) : null}
+
+      {manage ? <WhatsAppConnection timeZone={me?.tenant.timezone} onChange={load} /> : null}
 
       <Card title="Destinatários">
         <p className="muted small">

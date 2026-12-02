@@ -255,7 +255,7 @@ export const FILE_KIND_LABEL: Record<string, string> = {
 export const fileUrl = (id: string) => `/api/v1/files/${id}/download`;
 
 export const ROLE_LABEL: Record<Role, string> = {
-  OWNER: "Administrador (OWNER)",
+  OWNER: "Administrador",
   OPERATOR: "Operador",
   VIEWER: "Consulta",
 };

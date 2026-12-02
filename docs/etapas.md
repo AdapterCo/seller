@@ -8,7 +8,7 @@ testes e build passando.
 | 1 | Inspeção, ADRs, monorepo, Docker, banco, autenticação e isolamento | **Concluída** |
 | 2 | OAuth + cliente Mercado Livre, polling/reconciliação, telas Contas/Vendas | **Concluída** (não homologada com conta real) |
 | 3 | Elegibilidade, lotes, união de PDF, storage, lista de separação, Expedição | **Concluída** (não homologada com conta real/impressora) |
-| 4 | WhatsApp provider, outbox, destinatários, agendamentos | **Concluída** (envio real bloqueado: contrato do Adapter Connect pendente) |
+| 4 | WhatsApp provider, outbox, destinatários, agendamentos | **Concluída** (Baileys por QR Code pronto; envio real não homologado) |
 | 5 | Dashboard, relatórios, auditoria ampliada, retenção, testes de segurança e E2E | **Concluída** |
 | 6 | Compose produção, documentação, backup/restore testado, checklist de homologação | **Concluída** (homologação real pendente) |
 
@@ -119,8 +119,7 @@ testes e build passando.
 
 ## Pendências reais e limitações conhecidas
 
-- **WhatsApp real bloqueado**: falta o contrato do Adapter Connect (ver whatsapp-agendamentos.md). Sem ele,
-  produção roda com `WHATSAPP_PROVIDER=disabled` e as mensagens aguardam na fila.
+- **WhatsApp não homologado**: falta o teste real do Baileys com chip separado (ver whatsapp-agendamentos.md).
 - Verificação de destinatário é por atestação do OWNER; verificação por código depende do provedor real.
 
 - **Etiquetas não homologadas**: falta conferir PDF real, leitura do código na impressora e presença de

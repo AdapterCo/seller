@@ -56,6 +56,8 @@ export interface DispatchDeps {
   now?: () => Date;
   leaseMs?: number;
   backoffBaseMs?: number;
+  /** Só despacha mensagens desta organização (provedor com conexão própria por organização). */
+  tenantId?: string;
   /** Limite por chamada (WhatsApp tem limites de taxa por número). */
   batchSize?: number;
 }
@@ -107,6 +109,7 @@ export async function dispatchOutbox(deps: DispatchDeps): Promise<DispatchResult
      WHERE id IN (
        SELECT id FROM outbox_messages
         WHERE status = 'PENDING'::"OutboxStatus" AND next_attempt_at <= ${now().toISOString()}::timestamptz
+          AND (${deps.tenantId ?? null}::uuid IS NULL OR tenant_id = ${deps.tenantId ?? null}::uuid)
         ORDER BY next_attempt_at, id
         LIMIT ${deps.batchSize ?? 20}
         FOR UPDATE SKIP LOCKED)

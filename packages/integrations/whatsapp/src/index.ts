@@ -144,5 +144,9 @@ export function createWhatsAppProvider(env: ProviderEnv): WhatsAppProvider {
       "Integração Adapter Connect aguardando contrato validado (URL, autenticação, instância e formato de envio). Mensagens ficam na fila.",
     );
   }
+  if (kind === "baileys") {
+    // A conexão é por organização e vive no worker (apps/worker/src/whatsapp).
+    return new DisabledWhatsAppProvider("baileys", "WhatsApp não conectado. Mensagens ficam na fila.");
+  }
   return new DisabledWhatsAppProvider(kind, "Nenhum provedor de WhatsApp configurado (WHATSAPP_PROVIDER). Mensagens ficam na fila.");
 }
