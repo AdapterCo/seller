@@ -46,6 +46,7 @@ const DELIVERY_LABEL: Record<Delivery["status"], string> = {
   CANCELLED: "Cancelada",
 };
 const KIND_LABEL: Record<string, string> = { SUMMARY: "Resumo", LABELS: "Etiquetas", PICKING: "Separação", REPORT: "Relatório" };
+const PROVIDER_LABEL: Record<string, string> = { disabled: "Envio desligado", mock: "Simulador", adapter_connect: "Adapter Connect" };
 const RECIPIENT_STATUS: Record<Recipient["status"], string> = { PENDING_VERIFICATION: "Aguardando verificação", VERIFIED: "Verificado", DISABLED: "Desativado" };
 
 export function WhatsAppPage() {
@@ -107,10 +108,10 @@ export function WhatsAppPage() {
       {notice ? <Alert kind="success">{notice}</Alert> : null}
       {status ? (
         <Alert kind={status.enabled ? "info" : "error"}>
-          <strong>Provedor: {status.provider}</strong> — {status.detail}
+          <strong>{PROVIDER_LABEL[status.provider] ?? status.provider}.</strong> {status.detail}
           {status.pending || status.unknown || status.failed ? (
             <div className="small">
-              Na fila: {status.pending} · Resultado incerto: {status.unknown} · Falhas: {status.failed}
+              {status.pending} na fila, {status.unknown} com resultado incerto, {status.failed} com falha
             </div>
           ) : null}
         </Alert>

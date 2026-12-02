@@ -5,7 +5,7 @@ import { api, BATCH_STATUS_LABEL, type BatchSummary } from "../services/api";
 import { useAuth } from "../services/auth";
 
 export const batchBadge = (status: BatchSummary["status"]) =>
-  status === "READY" ? "accepted" : status === "PARTIAL" || status === "PENDING" || status === "PROCESSING" ? "pending" : "revoked";
+  status === "READY" ? "accepted" : status === "PARTIAL" || status === "PENDING" || status === "PROCESSING" ? "pending" : status === "FAILED" ? "failed" : "revoked";
 
 export function BatchesPage() {
   const { me } = useAuth();
