@@ -409,6 +409,8 @@ model Shipment {
   substatus          String?
   logisticType       String?     @map("logistic_type")
   mode               String?
+  /// false para Full e fluxos sem etiqueta imprimível pelo vendedor.
+  labelApplicable    Boolean     @default(true) @map("label_applicable")
   labelState         LabelState  @default(WAITING) @map("label_state")
   /// Motivo legível da (in)elegibilidade, sem dados pessoais.
   labelReason        String?     @map("label_reason")
@@ -429,6 +431,7 @@ model Shipment {
   @@unique([accountId, externalId])
   @@unique([id, tenantId])
   @@index([tenantId, labelState])
+  @@index([tenantId, labelApplicable, labelState])
   @@map("shipments")
 }
 

@@ -1,0 +1,49 @@
+/**
+ * Conversões de fuso sem dependências: períodos são definidos no fuso da organização
+ * como [início, fim) e armazenados/consultados em UTC.
+ */
+function tzOffsetMs(date: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(date);
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+  const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
+  return asUtc - Math.floor(date.getTime() / 1000) * 1000;
+}
+
+const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** Meia-noite local de `day` (AAAA-MM-DD) no fuso informado, em UTC. */
+export function startOfLocalDayUtc(day: string, timeZone: string): Date {
+  const m = DATE_RE.exec(day);
+  if (!m) throw new Error("Data deve estar no formato AAAA-MM-DD");
+  const guess = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  let utc = guess - tzOffsetMs(new Date(guess), timeZone);
+  // Segunda passagem cobre transições de horário de verão.
+  utc = guess - tzOffsetMs(new Date(utc), timeZone);
+  return new Date(utc);
+}
+
+/** Período local [from, to] inclusivo em dias → intervalo UTC [início, fim). */
+export function localDayRangeUtc(fromDay: string, toDay: string, timeZone: string): { start: Date; end: Date } {
+  const start = startOfLocalDayUtc(fromDay, timeZone);
+  const [y, mo, d] = toDay.split("-").map(Number) as [number, number, number];
+  const next = new Date(Date.UTC(y, mo - 1, d + 1)).toISOString().slice(0, 10);
+  const end = startOfLocalDayUtc(next, timeZone);
+  if (end <= start) throw new Error("Período inválido");
+  return { start, end };
+}
+
+export function isValidDay(day: string): boolean {
+  const m = DATE_RE.exec(day);
+  if (!m) return false;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return d.toISOString().slice(0, 10) === day;
+}

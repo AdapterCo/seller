@@ -118,6 +118,82 @@ export interface AuditItem {
   createdAt: string;
 }
 
+export type LabelState = "WAITING" | "ELIGIBLE" | "RESERVED" | "GENERATED" | "FAILED" | "INVALIDATED";
+
+export interface MarketplaceAccount {
+  id: string;
+  provider: "MERCADOLIVRE";
+  sellerId: string;
+  nickname: string | null;
+  status: "ACTIVE" | "RECONNECT_REQUIRED" | "DISCONNECTED";
+  statusReason: string | null;
+  connectedAt: string;
+  sync: {
+    initialImportDone: boolean;
+    running: boolean;
+    lastSuccessAt: string | null;
+    lastAttemptAt: string | null;
+    lastReconcileAt: string | null;
+    lagSeconds: number | null;
+    lastErrorCode: string | null;
+    lastErrorMessage: string | null;
+  };
+}
+
+export interface ShipmentSummary {
+  id: string;
+  externalId: string;
+  status: string | null;
+  substatus: string | null;
+  logisticType: string | null;
+  labelApplicable: boolean;
+  labelState: LabelState;
+  labelReason: string | null;
+  printStatus: "NOT_CONFIRMED" | "CONFIRMED";
+}
+
+export interface Order {
+  id: string;
+  accountId: string;
+  externalId: string;
+  packId: string | null;
+  status: string;
+  paymentStatus: string | null;
+  currency: string;
+  totalAmount: string;
+  dateCreated: string;
+  dateUpdated: string | null;
+  cancelledAt: string | null;
+  items: { itemId: string; variationId: string | null; sku: string | null; title: string; variationLabel: string | null; quantity: number; unitPrice: string }[];
+  shipments: ShipmentSummary[];
+}
+
+export const ORDER_STATUS_LABEL: Record<string, string> = {
+  confirmed: "Confirmado (não pago)",
+  payment_required: "Aguardando pagamento",
+  payment_in_process: "Pagamento em processamento",
+  partially_paid: "Parcialmente pago",
+  paid: "Pago",
+  partially_refunded: "Parcialmente reembolsado",
+  pending_cancel: "Cancelamento pendente",
+  cancelled: "Cancelado",
+  invalid: "Inválido",
+};
+
+export const LABEL_STATE_LABEL: Record<LabelState, string> = {
+  WAITING: "Aguardando",
+  ELIGIBLE: "Etiqueta disponível",
+  RESERVED: "Em lote",
+  GENERATED: "Gerada",
+  FAILED: "Falhou",
+  INVALIDATED: "Invalidada",
+};
+
+/** Formata Decimal recebido como string sem passar por cálculos em float. */
+export function formatMoney(value: string, currency = "BRL"): string {
+  return new Intl.NumberFormat("pt-BR", { style: "currency", currency }).format(Number(value));
+}
+
 export const ROLE_LABEL: Record<Role, string> = {
   OWNER: "Administrador (OWNER)",
   OPERATOR: "Operador",

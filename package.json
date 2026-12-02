@@ -19,7 +19,9 @@
     "dev:worker": "pnpm --filter @adapter/worker run dev",
     "dev:web": "pnpm --filter @adapter/web run dev",
     "bootstrap:owner": "pnpm --filter @adapter/api run bootstrap:owner",
-    "dev:db": "pnpm --filter @adapter/db run dev:db"
+    "dev:db": "pnpm --filter @adapter/db run dev:db",
+    "sync:once": "pnpm --filter @adapter/worker run sync:once",
+    "fake:ml": "pnpm --filter @adapter/mercadolivre run fake:server"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -6,7 +6,7 @@ testes e build passando.
 | # | Etapa | Status |
 |---|---|---|
 | 1 | Inspeção, ADRs, monorepo, Docker, banco, autenticação e isolamento | **Concluída** |
-| 2 | OAuth + cliente Mercado Livre, polling/reconciliação, telas Contas/Vendas | Pendente |
+| 2 | OAuth + cliente Mercado Livre, polling/reconciliação, telas Contas/Vendas | **Concluída** (não homologada com conta real) |
 | 3 | Elegibilidade, lotes, união de PDF, storage, lista de separação, Expedição | Pendente |
 | 4 | WhatsApp provider, outbox, destinatários, agendamentos | Pendente |
 | 5 | Dashboard, relatórios, auditoria ampliada, retenção, testes de segurança e E2E | Pendente |
@@ -29,8 +29,31 @@ testes e build passando.
 - Testes: 30 de integração da API (Postgres real), 1 do worker, 11 de `shared`, 4 do cliente web;
   smoke do bundle de produção (bootstrap + servidor + health + login).
 
+## Etapa 2 — entregue
+
+- Pacote `@adapter/mercadolivre`: cliente HTTP (timeout, retry com backoff+jitter, Retry-After,
+  erros sanitizados, JSON com precisão), OAuth com state de uso único + PKCE, serviço de tokens com
+  renovação serializada por conta e tratamento de `invalid_grant`, mapeadores, elegibilidade
+  preliminar e motor de sincronização (cursor, sobreposição, divisão de janelas, lease, reconciliação).
+- Contratos validados na documentação oficial e divergências registradas em
+  [integracao-mercadolivre.md](integracao-mercadolivre.md).
+- Migration 2: `shipments.label_applicable` (Full e fluxos sem etiqueta ficam fora das pendências).
+- API: `GET /accounts`, `POST /accounts/mercadolivre/connect`, `GET /oauth/mercadolivre/callback`,
+  `POST /accounts/:id/sync` (202), `DELETE /accounts/:id`, `GET /orders`, `GET /shipments`.
+- Worker: polling periódico por conta ativa, reconciliação diária, retries do BullMQ só para falhas
+  transitórias; CLI `pnpm sync:once`.
+- Web: telas **Contas** (conectar/reconectar/sincronizar/desconectar, atraso e erros) e **Vendas**
+  (filtros por conta, período no fuso da organização, status e busca; paginação).
+- Simulador local (`pnpm fake:ml`, dados fictícios) e E2E manual no navegador: conectar → callback →
+  sincronizar → vendas.
+- Testes: 37 no pacote de integração, 40 na API, 3 no worker, 16 em shared, 4 na web.
+
 ## Pendências reais e limitações conhecidas
 
+- **Mercado Livre não homologado**: sem credenciais do DevCenter e conta vendedora autorizada, tudo foi
+  validado contra o simulador. Roteiro de homologação em integracao-mercadolivre.md.
+- Limites de paginação e de taxa da API não estão documentados; adotados valores conservadores.
+- "Desconectar" não revoga o grant no Mercado Livre (endpoint não confirmado); o vendedor revoga no painel.
 - **Docker não foi executado** neste ambiente (indisponível na máquina de desenvolvimento): Dockerfile e
   compose estão escritos e revisados, mas `docker compose build/up` ainda precisa ser validado.
 - **Redis não testado de ponta a ponta**: o worker BullMQ e o rate limit com store Redis não rodaram contra
@@ -40,15 +63,12 @@ testes e build passando.
   enquanto isso, um OWNER pode remover e reconvidar o usuário.
 - Isolamento é aplicado na aplicação (todas as consultas filtram `tenant_id`) e reforçado por FKs compostas;
   Row Level Security do Postgres fica como endurecimento futuro (ADR 0002).
-- Seed de dados fictícios será criado na etapa 2 (pedidos/envios); hoje não há o que semear sem criar
-  usuário com senha padrão, o que é proibido.
+- Dados fictícios de desenvolvimento vêm do simulador (`pnpm fake:ml`), que alimenta o fluxo real de
+  OAuth e sincronização; não há seed SQL direto (evita dados inconsistentes e usuários com senha padrão).
 - Rate limit falha aberto se o Redis cair (`/health/ready` acusa); o bloqueio por tentativas no banco continua.
 
-## Próxima etapa (2) — dependências e riscos
+## Próxima etapa (3) — dependências e riscos
 
-- Necessário para homologação real: app no DevCenter do Mercado Livre (`ML_CLIENT_ID`, `ML_CLIENT_SECRET`,
-  redirect URI HTTPS cadastrada) e uma conta vendedora autorizada para testes.
-- Contratos `/orders/search`, `/orders/{id}`, `/shipments/{id}`, `/shipment_labels` e regras de
-  PKCE/refresh token serão validados na documentação oficial antes da implementação; divergências serão
-  registradas aqui. Sem credenciais, a integração será testada apenas com fixtures marcadas e declarada
-  **não homologada**.
+- Validar contrato de `GET /shipment_labels` (limite de IDs por chamada, formato PDF/ZPL, associação
+  página↔envio). Sem confirmação, baixar individualmente para garantir rastreabilidade.
+- Homologação de etiquetas exige conta real com envios `ready_to_print` e impressora para leitura do código.

@@ -22,7 +22,43 @@ const baseSchema = z.object({
     .optional(),
 });
 
+const tokenKey = z
+  .string()
+  .min(1)
+  .refine((v) => {
+    try {
+      parseKeyRing(v);
+      return true;
+    } catch {
+      return false;
+    }
+  }, "formato esperado v1:<base64 de 32 bytes>");
+
+/** Integração Mercado Livre: opcional até as credenciais do DevCenter serem fornecidas. */
+const mlSchema = z.object({
+  ML_CLIENT_ID: z.string().min(1).optional(),
+  ML_CLIENT_SECRET: z.string().min(1).optional(),
+  ML_REDIRECT_URI: z.url().optional(),
+  ML_API_URL: z.url().default("https://api.mercadolibre.com"),
+  ML_AUTH_URL: z.url().default("https://auth.mercadolivre.com.br/authorization"),
+  ML_USE_PKCE: bool.default(true),
+  POLL_INTERVAL_SECONDS: z.coerce.number().int().min(60).max(3600).default(120),
+  INITIAL_IMPORT_DAYS: z.coerce.number().int().min(1).max(60).default(7),
+});
+
+function checkMl(env: z.infer<typeof mlSchema>, ctx: z.RefinementCtx) {
+  const set = [env.ML_CLIENT_ID, env.ML_CLIENT_SECRET, env.ML_REDIRECT_URI].filter(Boolean).length;
+  if (set !== 0 && set !== 3) {
+    ctx.addIssue({ code: "custom", path: ["ML_CLIENT_ID"], message: "ML_CLIENT_ID, ML_CLIENT_SECRET e ML_REDIRECT_URI devem ser definidas juntas" });
+  }
+}
+
+export function mlConfigured(env: { ML_CLIENT_ID?: string; ML_CLIENT_SECRET?: string; ML_REDIRECT_URI?: string }): boolean {
+  return !!(env.ML_CLIENT_ID && env.ML_CLIENT_SECRET && env.ML_REDIRECT_URI);
+}
+
 export const apiEnvSchema = baseSchema
+  .extend(mlSchema.shape)
   .extend({
     APP_URL: z.url(),
     API_HOST: z.string().default("0.0.0.0"),
@@ -37,18 +73,17 @@ export const apiEnvSchema = baseSchema
       .default("false")
       .refine((v) => /^(true|false|\d{1,2})$/.test(v), "use true, false ou o número de proxies")
       .transform((v): boolean | number => (v === "true" ? true : v === "false" ? false : Number(v))),
-    TOKEN_ENCRYPTION_KEY: z.string().min(1).refine((v) => {
-      try {
-        parseKeyRing(v);
-        return true;
-      } catch {
-        return false;
-      }
-    }, "formato esperado v1:<base64 de 32 bytes>"),
+    TOKEN_ENCRYPTION_KEY: tokenKey,
     INVITE_TTL_HOURS: z.coerce.number().int().min(1).max(24 * 14).default(72),
     LOGIN_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(10),
   })
   .superRefine((env, ctx) => {
+    checkMl(env, ctx);
+    if (env.ML_REDIRECT_URI) {
+      const expected = `${new URL(env.APP_URL).origin}/api/v1/oauth/mercadolivre/callback`;
+      if (env.ML_REDIRECT_URI !== expected)
+        ctx.addIssue({ code: "custom", path: ["ML_REDIRECT_URI"], message: `deve ser exatamente ${expected}` });
+    }
     if (env.NODE_ENV === "production") {
       if (!env.REDIS_URL) ctx.addIssue({ code: "custom", path: ["REDIS_URL"], message: "obrigatória em produção" });
       if (!env.APP_URL.startsWith("https://"))
@@ -60,11 +95,22 @@ export const apiEnvSchema = baseSchema
 
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
 
-export const workerEnvSchema = baseSchema.extend({
-  REDIS_URL: z.string().refine((v) => /^rediss?:\/\//.test(v), "deve ser uma URL redis://"),
-});
+export const workerEnvSchema = baseSchema
+  .extend(mlSchema.shape)
+  .extend({
+    REDIS_URL: z.string().refine((v) => /^rediss?:\/\//.test(v), "deve ser uma URL redis://"),
+    TOKEN_ENCRYPTION_KEY: tokenKey,
+    WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(20).default(3),
+  })
+  .superRefine(checkMl);
 
 export type WorkerEnv = z.infer<typeof workerEnvSchema>;
+
+/** CLI de sincronização avulsa: não depende de Redis. */
+export const syncCliEnvSchema = baseSchema
+  .extend(mlSchema.shape)
+  .extend({ TOKEN_ENCRYPTION_KEY: tokenKey })
+  .superRefine(checkMl);
 
 export class ConfigError extends Error {
   readonly issues: string[];

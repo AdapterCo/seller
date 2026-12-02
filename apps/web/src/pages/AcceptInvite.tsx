@@ -54,7 +54,7 @@ export function AcceptInvitePage() {
         silent401: true,
       });
       setMe(me);
-      navigate("/configuracoes", { replace: true });
+      navigate("/vendas", { replace: true });
     } catch (err) {
       setError((err as Error).message);
     } finally {

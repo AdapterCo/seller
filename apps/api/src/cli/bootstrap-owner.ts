@@ -76,7 +76,11 @@ async function readHidden(prompt: string): Promise<string> {
 }
 
 async function main() {
+  // pnpm repassa o separador "--" literal: descartado antes do parse estrito.
+  const argv = process.argv.slice(2);
+  if (argv[0] === "--") argv.shift();
   const { values } = parseArgs({
+    args: argv,
     options: {
       email: { type: "string" },
       name: { type: "string" },

@@ -5,8 +5,10 @@ listas de separação e etiquetas oficiais agrupadas em PDF, entregues pelo What
 "Adapter Seller" é nome provisório — o branding é configurável (`APP_NAME`).
 pt-BR, BRL, fuso padrão `America/Sao_Paulo`.
 
-> **Estado atual: Etapa 1 concluída** (fundação, autenticação, multiempresa, auditoria).
-> Integração Mercado Livre, lotes de etiquetas, WhatsApp e agendamentos **ainda não existem**.
+> **Estado atual: Etapas 1 e 2 concluídas** (fundação, autenticação, multiempresa, auditoria;
+> conexão Mercado Livre via OAuth, sincronização de vendas/envios, telas Contas e Vendas).
+> A integração **não foi homologada com conta real** (aguardando credenciais do DevCenter).
+> Lotes de etiquetas, WhatsApp e agendamentos **ainda não existem**.
 > Veja [docs/etapas.md](docs/etapas.md) para o plano, o que está pronto e as pendências reais.
 
 ## Stack
@@ -18,7 +20,7 @@ Decisões e justificativas em [docs/adr](docs/adr).
 ```text
 apps/api        API REST /api/v1 (Fastify)          apps/worker   jobs BullMQ (processo independente)
 apps/web        SPA React                           packages/db   schema Prisma, migrations, client
-packages/shared config, papéis, erros, criptografia packages/{integrations,storage}  (etapas 2–4)
+packages/shared config, papéis, erros, criptografia packages/integrations/mercadolivre  OAuth, cliente, sync
 infra/          Dockerfile, nginx, scripts          docs/         ADRs, etapas, operação
 ```
 
@@ -43,6 +45,8 @@ pnpm bootstrap:owner -- --email voce@empresa.com.br --name "Seu Nome" --org "Min
 pnpm dev:api                      # http://localhost:3000
 pnpm dev:web                      # http://localhost:5173 (proxy /api → :3000)
 pnpm dev:worker                   # requer REDIS_URL
+pnpm fake:ml                      # simulador do Mercado Livre (dados fictícios), ver docs/integracao-mercadolivre.md
+pnpm sync:once -- --account <id>  # sincronização imediata sem fila
 ```
 
 O bootstrap só funciona enquanto não houver nenhum OWNER e pede a senha sem eco (não existe senha
@@ -73,6 +77,10 @@ existente (ex.: CI), defina `TEST_DATABASE_ADMIN_URL=postgresql://user:pass@host
 | `PATCH /tenant` | OWNER |
 | `GET/PATCH/DELETE /members…`, `GET/POST/DELETE /invites…` | OWNER |
 | `GET /audit` | OWNER |
+| `GET /accounts`, `GET /orders`, `GET /shipments` | todos os papéis |
+| `POST /accounts/mercadolivre/connect`, `DELETE /accounts/:id` | OWNER |
+| `GET /oauth/mercadolivre/callback` | sessão + state de uso único |
+| `POST /accounts/:id/sync` (202) | OWNER, OPERATOR |
 | `GET /health/live`, `GET /health/ready` | pública, sem segredos |
 
 ## Produção

@@ -1,0 +1,24 @@
+{
+  "name": "@adapter/mercadolivre",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./test/fake-ml.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "build": "tsc -p tsconfig.json",
+    "fake:server": "tsx test/fake-server.ts"
+  },
+  "dependencies": {
+    "@adapter/db": "workspace:*",
+    "@adapter/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "vitest": "4.1.12",
+    "tsx": "4.23.15"
+  }
+}

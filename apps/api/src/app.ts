@@ -17,6 +17,10 @@ import { auditRoutes } from "./audit/routes";
 import { authRoutes } from "./auth/routes";
 import type { ApiConfig } from "./config";
 import { healthRoutes } from "./health/routes";
+import { createMlDeps, type MlDeps, type SyncQueue } from "./marketplace/ml";
+import { marketplaceRoutes } from "./marketplace/routes";
+import { orderRoutes } from "./orders/routes";
+import type { FetchLike } from "@adapter/mercadolivre";
 import authPlugin from "./plugins/auth";
 import { registerErrorHandling } from "./plugins/errors";
 import { inviteRoutes } from "./tenants/invites";
@@ -27,11 +31,22 @@ export interface AppDeps {
   db: Db;
   redis?: Redis | null;
   logger?: FastifyServerOptions["logger"];
+  /** Fila de sincronização (BullMQ); null sem Redis. */
+  syncQueue?: SyncQueue | null;
+  /** Substitui o fetch da integração (testes com simulador). */
+  mlFetch?: FetchLike;
+}
+
+declare module "fastify" {
+  interface FastifyInstance {
+    ml: MlDeps | null;
+    syncQueue: SyncQueue | null;
+  }
 }
 
 export const API_PREFIX = "/api/v1";
 
-export async function buildApp({ config, db, redis = null, logger }: AppDeps): Promise<FastifyInstance> {
+export async function buildApp({ config, db, redis = null, logger, syncQueue = null, mlFetch }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
     logger: logger ?? {
       level: config.env.LOG_LEVEL,
@@ -60,6 +75,8 @@ export async function buildApp({ config, db, redis = null, logger }: AppDeps): P
 
   app.decorate("config", config);
   app.decorate("db", db);
+  app.decorate("ml", createMlDeps(config, db, mlFetch));
+  app.decorate("syncQueue", syncQueue);
 
   registerErrorHandling(app);
 
@@ -110,6 +127,8 @@ export async function buildApp({ config, db, redis = null, logger }: AppDeps): P
       await api.register(tenantRoutes);
       await api.register(inviteRoutes);
       await api.register(auditRoutes);
+      await api.register(marketplaceRoutes);
+      await api.register(orderRoutes);
       api.get("/openapi.json", { schema: { hide: true } }, async () => app.swagger());
     },
     { prefix: API_PREFIX },

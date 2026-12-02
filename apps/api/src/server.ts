@@ -1,6 +1,9 @@
 import { createPrisma } from "@adapter/db";
 import { ConfigError } from "@adapter/shared/env";
+import { QUEUE_PREFIX, QUEUES } from "@adapter/shared/queues";
+import { Queue } from "bullmq";
 import { Redis } from "ioredis";
+import type { SyncQueue } from "./marketplace/ml";
 import { buildApp } from "./app";
 import { loadApiConfig } from "./config";
 
@@ -18,7 +21,9 @@ async function main() {
 
   const db = createPrisma({ connectionString: config.env.DATABASE_URL });
   const redis = config.env.REDIS_URL ? new Redis(config.env.REDIS_URL, { maxRetriesPerRequest: 2, lazyConnect: false }) : null;
-  const app = await buildApp({ config, db, redis });
+  const syncQueue = redis ? new Queue(QUEUES.sync, { connection: redis, prefix: QUEUE_PREFIX }) : null;
+  const app = await buildApp({ config, db, redis, syncQueue: syncQueue as unknown as SyncQueue | null });
+  if (!app.ml) app.log.warn("Integração Mercado Livre não configurada: conexão de contas indisponível");
   let redisDown = false;
   redis?.on("error", (err) => {
     if (!redisDown) app.log.error({ err: err.message }, "Redis indisponível");
@@ -37,6 +42,7 @@ async function main() {
     const timer = setTimeout(() => process.exit(1), 15_000);
     try {
       await app.close();
+      await syncQueue?.close();
       await db.$disconnect();
       await redis?.quit();
     } finally {

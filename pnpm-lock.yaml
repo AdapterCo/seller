@@ -35,6 +35,9 @@ importers:
       '@adapter/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@adapter/mercadolivre':
+        specifier: workspace:*
+        version: link:../../packages/integrations/mercadolivre
       '@adapter/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -62,6 +65,9 @@ importers:
       '@prisma/client':
         specifier: 7.10.1
         version: 7.10.1(prisma@7.10.1(@types/node@24.19.4)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3))(typescript@5.9.3)
+      bullmq:
+        specifier: 5.81.6
+        version: 5.81.6
       fastify:
         specifier: 5.12.8
         version: 5.12.8
@@ -118,6 +124,9 @@ importers:
       '@adapter/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@adapter/mercadolivre':
+        specifier: workspace:*
+        version: link:../../packages/integrations/mercadolivre
       '@adapter/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -174,6 +183,22 @@ importers:
       prisma:
         specifier: 7.10.1
         version: 7.10.1(@types/node@24.19.4)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
+
+  packages/integrations/mercadolivre:
+    dependencies:
+      '@adapter/db':
+        specifier: workspace:*
+        version: link:../../db
+      '@adapter/shared':
+        specifier: workspace:*
+        version: link:../../shared
+    devDependencies:
+      tsx:
+        specifier: 4.23.15
+        version: 4.23.15
+      vitest:
+        specifier: 4.1.12
+        version: 4.1.12(@types/node@24.19.4)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/shared:
     dependencies:

@@ -22,6 +22,7 @@ export const Errors = {
   conflict: (message = "Conflito", details?: unknown) => new AppError(409, "CONFLICT", message, details),
   gone: (message = "Recurso expirado") => new AppError(410, "GONE", message),
   tooMany: (message = "Muitas requisições") => new AppError(429, "RATE_LIMITED", message),
+  unavailable: (message = "Serviço indisponível") => new AppError(503, "UNAVAILABLE", message),
 } as const;
 
 export interface ErrorBody {

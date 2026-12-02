@@ -3,8 +3,10 @@ import { Link, Navigate, Route, Routes, useLocation } from "react-router";
 import { Layout } from "./components/Layout";
 import { Alert, Button, Loading } from "./components/ui";
 import { AcceptInvitePage } from "./pages/AcceptInvite";
+import { AccountsPage } from "./pages/Accounts";
 import { AuditPage } from "./pages/Audit";
 import { LoginPage } from "./pages/Login";
+import { SalesPage } from "./pages/Sales";
 import { SettingsPage } from "./pages/Settings";
 import { useAuth } from "./services/auth";
 
@@ -57,7 +59,9 @@ export function App() {
           </RequireAuth>
         }
       >
-        <Route index element={<Navigate to="/configuracoes" replace />} />
+        <Route index element={<Navigate to="/vendas" replace />} />
+        <Route path="/vendas" element={<SalesPage />} />
+        <Route path="/contas" element={<AccountsPage />} />
         <Route path="/configuracoes" element={<SettingsPage />} />
         <Route
           path="/auditoria"

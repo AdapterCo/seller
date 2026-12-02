@@ -415,3 +415,17 @@ td.actions {
   width: 100%;
   margin-top: 0.5rem;
 }
+
+.page-wide {
+  max-width: 1400px;
+}
+
+th.num,
+td.num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.error-text {
+  color: var(--danger);
+}

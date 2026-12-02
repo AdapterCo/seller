@@ -6,12 +6,14 @@
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=../../.env src/index.ts",
     "start": "node dist/index.js",
-    "build": "node ../../infra/scripts/bundle.mjs src/index.ts",
+    "build": "node ../../infra/scripts/bundle.mjs src/index.ts src/cli/sync-once.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "sync:once": "tsx --env-file-if-exists=../../.env src/cli/sync-once.ts"
   },
   "dependencies": {
     "@adapter/db": "workspace:*",
+    "@adapter/mercadolivre": "workspace:*",
     "@adapter/shared": "workspace:*",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",

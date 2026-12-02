@@ -14,7 +14,7 @@ export function LoginPage() {
 
   if (me) {
     const from = (location.state as { from?: string } | null)?.from;
-    return <Navigate to={from && from !== "/login" ? from : "/configuracoes"} replace />;
+    return <Navigate to={from && from !== "/login" ? from : "/vendas"} replace />;
   }
 
   async function onSubmit(e: FormEvent) {

@@ -17,6 +17,14 @@ x-app-env: &app-env
   LOG_LEVEL: ${LOG_LEVEL:-info}
   DATABASE_URL: postgresql://${POSTGRES_USER:-adapter}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-adapter_seller}
   REDIS_URL: redis://redis:6379
+  TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:?defina TOKEN_ENCRYPTION_KEY}
+  # Mercado Livre (vazias = integração desativada até as credenciais existirem)
+  ML_CLIENT_ID: ${ML_CLIENT_ID:-}
+  ML_CLIENT_SECRET: ${ML_CLIENT_SECRET:-}
+  ML_REDIRECT_URI: ${ML_REDIRECT_URI:-}
+  ML_USE_PKCE: ${ML_USE_PKCE:-true}
+  POLL_INTERVAL_SECONDS: ${POLL_INTERVAL_SECONDS:-120}
+  INITIAL_IMPORT_DAYS: ${INITIAL_IMPORT_DAYS:-7}
 
 x-hardening: &hardening
   restart: unless-stopped
@@ -101,7 +109,6 @@ services:
       # Saltos de proxy confiáveis: Traefik → nginx (web) → api.
       TRUST_PROXY: ${TRUST_PROXY:-2}
       SESSION_SECRET: ${SESSION_SECRET:?defina SESSION_SECRET}
-      TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:?defina TOKEN_ENCRYPTION_KEY}
     volumes:
       - storage:/var/lib/adapter-seller/storage
     depends_on:
@@ -126,6 +133,7 @@ services:
     image: adapter-seller-worker:${APP_VERSION:-local}
     environment:
       <<: *app-env
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-3}
     volumes:
       - storage:/var/lib/adapter-seller/storage
     depends_on:

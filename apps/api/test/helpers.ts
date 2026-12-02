@@ -2,7 +2,7 @@ import { createPrisma, type Db, type Role } from "@adapter/db";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from "fastify";
 import { inject } from "vitest";
-import { buildApp } from "../src/app";
+import { buildApp, type AppDeps } from "../src/app";
 import { loadApiConfig, type ApiConfig } from "../src/config";
 import { hashPassword } from "../src/lib/password";
 
@@ -31,10 +31,13 @@ export interface TestContext {
   close(): Promise<void>;
 }
 
-export async function createTestApp(overrides: Record<string, string> = {}): Promise<TestContext> {
+export async function createTestApp(
+  overrides: Record<string, string> = {},
+  extra: Pick<AppDeps, "mlFetch" | "syncQueue"> = {},
+): Promise<TestContext> {
   const config = testConfig(overrides);
   const db = createPrisma({ connectionString: config.env.DATABASE_URL, maxConnections: 5 });
-  const app = await buildApp({ config, db, logger: false });
+  const app = await buildApp({ config, db, logger: false, ...extra });
   await app.ready();
   return {
     app,
