@@ -59,7 +59,7 @@ if [[ $yes != true ]]; then
 fi
 
 echo "→ parando aplicação"
-docker compose stop web api worker
+docker compose stop adapter-seller-web api worker
 
 echo "→ banco de dados"
 docker compose exec -T postgres sh -c \
@@ -75,6 +75,6 @@ echo "→ filas (Redis)"
 docker compose exec -T redis redis-cli FLUSHALL >/dev/null
 
 echo "→ subindo aplicação (migrate aplica migrations mais novas que o backup, se houver)"
-docker compose up -d web api worker
-"$(dirname "$0")/wait-healthy.sh" 240 api worker web
+docker compose up -d adapter-seller-web api worker
+"$(dirname "$0")/wait-healthy.sh" 240 api worker adapter-seller-web
 echo "restauração concluída a partir de $dir"

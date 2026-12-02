@@ -31,7 +31,7 @@ real (nos contêineres `WHATSAPP_PROVIDER=disabled`) e E2E automatizado de naveg
       `https://seller.adapterco.com.br/api/v1/oauth/mercadolivre/callback`
 - [ ] Conta vendedora autorizada para o teste
 - [x] Domínio: `seller.adapterco.com.br`
-- [ ] Destino do DNS e SSL na Cloudflare; portas 80/443 livres para o nginx ([operacao.md](operacao.md))
+- [ ] Destino do DNS e SSL na Cloudflare; inclusão do site no gateway VitDoor ([operacao.md](operacao.md))
 - [ ] Autorização explícita para o deploy na VPS
 - [ ] Contrato do Adapter Connect ([whatsapp-agendamentos.md](whatsapp-agendamentos.md)) e destinatário autorizado
 - [ ] Impressora térmica 10 × 15 cm e leitor de código
@@ -46,7 +46,7 @@ Preencher data, responsável e resultado. Não anexar etiquetas, dados de compra
 | # | Verificação | Esperado | Data / responsável | Resultado |
 |---|---|---|---|---|
 | I1 | `docker compose ps` na VPS | migrate `exited (0)`; demais `healthy` | | pendente |
-| I2 | Portas do host | só `127.0.0.1:8088` | | pendente |
+| I2 | Portas do host | nenhuma publicada pelo projeto | | pendente |
 | I3 | HTTPS no domínio e cabeçalhos | certificado válido, HSTS e CSP | | pendente |
 | I4 | IP na auditoria após login | IP real do cliente (`TRUST_PROXY` correto) | | pendente |
 | I5 | Backup na VPS e restauração em ambiente **separado** | dados e arquivos conferem | | pendente |

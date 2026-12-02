@@ -8,7 +8,7 @@ if [[ ${1:-} =~ ^[0-9]+$ ]]; then
   shift
 fi
 services=("$@")
-[[ ${#services[@]} -gt 0 ]] || services=(postgres redis api worker web)
+[[ ${#services[@]} -gt 0 ]] || services=(postgres redis api worker adapter-seller-web)
 deadline=$((SECONDS + timeout))
 
 migrate=$(docker compose ps -a -q migrate)

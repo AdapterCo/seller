@@ -1,5 +1,5 @@
 # Produção (Debian + Docker Compose). Nenhuma porta publicada aqui; o proxy é escolhido no .env:
-#   COMPOSE_FILE=compose.yaml:compose.nginx.yaml     nginx no host (padrão do projeto)
+#   COMPOSE_FILE=compose.yaml:compose.gateway.yaml   nginx em contêiner já existente (padrão)
 #   COMPOSE_FILE=compose.yaml:compose.traefik.yaml   Traefik existente
 # - "migrate" roda uma vez e precisa terminar com sucesso antes de api/worker.
 # - NUNCA use "docker compose down -v" em produção (apaga banco, filas e arquivos).
@@ -114,7 +114,7 @@ services:
       APP_URL: ${APP_URL:?defina APP_URL}
       API_HOST: 0.0.0.0
       API_PORT: "3000"
-      # Saltos confiáveis até a api: proxy da VPS (nginx/Traefik) → nginx (web).
+      # Saltos confiáveis até a api: proxy da VPS → adapter-seller-web.
       TRUST_PROXY: ${TRUST_PROXY:-2}
       SESSION_SECRET: ${SESSION_SECRET:?defina SESSION_SECRET}
     volumes:
@@ -126,7 +126,10 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    networks: [backend]
+    # O web também está na rede do proxy, onde "api" pode ser de outro projeto.
+    networks:
+      backend:
+        aliases: [adapter-seller-api]
     deploy:
       resources:
         limits:
@@ -159,7 +162,8 @@ services:
         limits:
           memory: ${WORKER_MEM_LIMIT:-768m}
 
-  web:
+  # Nome exclusivo: este serviço entra em rede compartilhada com outros projetos.
+  adapter-seller-web:
     <<: *hardening
     build:
       context: .

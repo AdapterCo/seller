@@ -2,7 +2,7 @@
 # No .env: COMPOSE_FILE=compose.yaml:compose.traefik.yaml
 # Confirme TRAEFIK_NETWORK, TRAEFIK_ENTRYPOINT e TRAEFIK_CERTRESOLVER antes do deploy.
 services:
-  web:
+  adapter-seller-web:
     networks: [backend, traefik]
     labels:
       traefik.enable: "true"

@@ -1,42 +1,36 @@
 # Operação (produção)
 
-Alvo: Debian 13, Docker Compose, nginx no host. **Nada aqui foi executado na VPS** — exige
+Alvo: Debian 13, Docker Compose, proxy nginx em contêiner. **Nada aqui foi executado na VPS** — exige
 autorização explícita. Comandos a partir da raiz do repositório na VPS.
 
 ## Configuração do `.env` para esta instalação
 
-Proxy confirmado em 02/12/2026: **nginx no host da VPS** (a variante Traefik continua em `compose.traefik.yaml`).
+Conferido em 02/12/2026: as portas 80/443 são do contêiner `vitdoor-gateway-1` (projeto VitDoor), ligado
+à rede `proxy_network`. Os certificados vêm de `/opt/vitdoor/secrets/cloudflare-origin` (`/etc/nginx/certs`).
 
 ```dotenv
-COMPOSE_FILE=compose.yaml:compose.nginx.yaml
-WEB_PORT=8088
+COMPOSE_FILE=compose.yaml:compose.gateway.yaml
+GATEWAY_NETWORK=proxy_network
 TRUST_PROXY=2
 APP_URL=https://seller.adapterco.com.br
 ML_REDIRECT_URI=https://seller.adapterco.com.br/api/v1/oauth/mercadolivre/callback
 ```
 
-A porta 8088 só aceita conexões da própria VPS. Se já estiver ocupada, troque em `WEB_PORT` e no `seller.conf`.
+Só `adapter-seller-web` entra na rede compartilhada. Não renomeie para `web`/`api`: nomes repetidos nessa
+rede desviam tráfego entre projetos.
 
-## nginx e Cloudflare
+## Ligação ao gateway (exige autorização: altera o projeto VitDoor)
 
-1. Na Cloudflare: registro `seller` apontando para a VPS, SSL em **Full (strict)** e um certificado de
-   origem (SSL/TLS → Origin Server). Salve em `/etc/nginx/ssl/seller.pem` e `/etc/nginx/ssl/seller.key`
-   (`chmod 600` na chave).
-2. Gere a lista de IPs da Cloudflare (repita quando ela mudar):
+1. Cloudflare: registro `seller` apontando para a VPS, SSL **Full (strict)**, certificado de origem que
+   cubra `seller.adapterco.com.br`.
+2. Colocar o certificado como `seller.pem`/`seller.key` na pasta de certificados do gateway.
+3. Incluir [infra/nginx/seller-gateway.conf](../infra/nginx/seller-gateway.conf) na configuração do gateway.
+   **Pendente**: a configuração parece estar na imagem; confirmar como o VitDoor a gera. Não editar dentro
+   do contêiner (a mudança se perde).
+4. `nginx -t` antes de recarregar. O gateway atende outros sites.
 
-```bash
-(for v in 4 6; do curl -fsS https://www.cloudflare.com/ips-v$v | sed 's/.*/set_real_ip_from &;/'; echo; done; echo 'real_ip_header CF-Connecting-IP;') | sudo tee /etc/nginx/snippets/cloudflare-real-ip.conf
-```
-
-3. Instale o site e teste **antes** de recarregar (não afeta os outros sites):
-
-```bash
-sudo cp infra/nginx/seller.conf /etc/nginx/sites-available/seller.conf
-sudo ln -s /etc/nginx/sites-available/seller.conf /etc/nginx/sites-enabled/
-sudo nginx -t && sudo systemctl reload nginx
-```
-
-Se outro programa (ex.: Traefik) já usa as portas 80/443, o nginx não consegue abri-las: pare e decida antes.
+IP do visitante: o histórico usa o `$remote_addr` do gateway. Ele só será o do visitante se o gateway já
+reconhecer os IPs da Cloudflare (`real_ip`); caso contrário aparece o da Cloudflare. Pendente conferir.
 
 ## Instalação
 

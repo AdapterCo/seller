@@ -1,0 +1,11 @@
+# Proxy: contêiner nginx que já atende 80/443 na VPS. Nenhuma porta publicada no host.
+# No .env: COMPOSE_FILE=compose.yaml:compose.gateway.yaml
+# Só o adapter-seller-web entra na rede compartilhada; banco, Redis, api e worker ficam isolados.
+services:
+  adapter-seller-web:
+    networks: [backend, gateway]
+
+networks:
+  gateway:
+    external: true
+    name: ${GATEWAY_NETWORK:-proxy_network}
