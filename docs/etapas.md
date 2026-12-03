@@ -8,7 +8,7 @@ testes e build passando.
 | 1 | Inspeção, ADRs, monorepo, Docker, banco, autenticação e isolamento | **Concluída** |
 | 2 | OAuth + cliente Mercado Livre, polling/reconciliação, telas Contas/Vendas | **Concluída** (não homologada com conta real) |
 | 3 | Elegibilidade, lotes, união de PDF, storage, lista de separação, Expedição | **Concluída** (não homologada com conta real/impressora) |
-| 4 | WhatsApp provider, outbox, destinatários, agendamentos | **Concluída** (Baileys por QR Code pronto; conexão e mensagem reais confirmadas; checklist incompleto) |
+| 4 | WhatsApp provider, outbox, destinatários, agendamentos | **Concluída** (Baileys por QR Code pronto; conexão real confirmada; envio pelo sistema não testado) |
 | 5 | Dashboard, relatórios, auditoria ampliada, retenção, testes de segurança e E2E | **Concluída** |
 | 6 | Compose produção, documentação, backup/restore testado, checklist de homologação | **Concluída** (homologação real pendente) |
 
@@ -134,7 +134,8 @@ testes e build passando.
 ## Pendências reais e limitações conhecidas
 
 - **WhatsApp não homologado**: em 2026-12-03 o usuário confirmou
-  que o QR Code apareceu e a mensagem chegou. Faltam os demais itens de [homologacao.md](homologacao.md), como PDFs reais.
+  a leitura do QR Code e a reconexão após reiniciar o worker. Nenhum envio do sistema foi comprovado:
+  resumos e lotes exigem conta do Mercado Livre ativa ([homologacao.md](homologacao.md)).
 - Verificação de destinatário é por atestação do OWNER; verificação por código depende do provedor real.
 
 - **Etiquetas não homologadas**: falta conferir PDF real, leitura do código na impressora e presença de

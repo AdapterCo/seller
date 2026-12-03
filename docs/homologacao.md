@@ -74,7 +74,7 @@ Preencher data, responsável e resultado. Não anexar etiquetas, dados de compra
 ### WhatsApp (Baileys, chip separado)
 | # | Verificação | Esperado | Data / responsável | Resultado |
 |---|---|---|---|---|
-| W0 | Ler o QR Code, reiniciar o worker e desconectar | reconecta sozinho; ao desconectar, some do celular | | pendente |
+| W0 | Ler o QR Code, reiniciar o worker e desconectar | reconecta sozinho; ao desconectar, some do celular | 2026-12-03 / usuário | parcial: QR Code e reconexão ok; falta desconectar |
 | W1 | Envio a destinatário autorizado | resumo, separação e etiquetas recebidos uma vez | | pendente |
 | W2 | Destinatário não verificado ou grupo | recusado | | pendente |
 | W3 | Provedor fora do ar | nova tentativa sem duplicar nem regenerar lote | | pendente |
