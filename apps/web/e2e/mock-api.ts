@@ -76,6 +76,7 @@ export const responses: Record<string, unknown> = {
   "/batches/b1/picking": picking,
   "/deliveries": list(delivery),
   "/recipients": list(recipient),
+  "/recipients/r1/test": { created: true },
   "/schedules": list(schedule),
   "/schedules/g1/runs": list(),
   "/whatsapp/status": { provider: "baileys", enabled: true, detail: "Conectado", pending: 1, unknown: 1, failed: 0 },

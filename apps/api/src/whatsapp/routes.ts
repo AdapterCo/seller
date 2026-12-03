@@ -1,4 +1,4 @@
-import { DeliveryError, NotificationError, queueBatchDelivery, resolveDelivery } from "@adapter/notifications";
+import { DeliveryError, enqueueMessage, NotificationError, queueBatchDelivery, resolveDelivery } from "@adapter/notifications";
 import { AppError, can, Errors } from "@adapter/shared";
 import { maskPhone, normalizePhone } from "@adapter/whatsapp";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
@@ -15,6 +15,9 @@ function mapError(err: unknown): never {
   }
   throw err;
 }
+
+/** Prefixo da chave das mensagens de teste (a fila não tem um tipo próprio para elas). */
+const TEST_KEY = "test:";
 
 const recipientResponse = z.object({
   id: z.string(),
@@ -165,6 +168,34 @@ export const whatsappRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   app.post(
+    "/recipients/:recipientId/test",
+    {
+      preHandler: app.requirePermission("recipients:manage"),
+      schema: { tags: ["whatsapp"], params: idParams, response: { 202: z.object({ created: z.boolean() }) } },
+      config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+    },
+    async (req, reply) => {
+      const { tenantId } = authOf(req);
+      const r = await db.recipient.findFirst({ where: { id: req.params.recipientId, tenantId } });
+      if (!r) throw Errors.notFound("Destinatário não encontrado");
+      if (r.status !== "VERIFIED") throw Errors.conflict("Verifique o destinatário antes de enviar o teste");
+      if (!r.canReceiveReports && !r.canReceiveLabels) throw Errors.conflict("Marque Relatórios ou Etiquetas para este destinatário");
+      // Sem conexão a mensagem ficaria na fila e sairia mais tarde, sem aviso.
+      if (!(await whatsappAvailability(db, app.whatsapp, tenantId)).enabled) throw Errors.conflict("O WhatsApp não está conectado");
+      const res = await enqueueMessage(db, {
+        tenantId,
+        recipientId: r.id,
+        kind: "SUMMARY",
+        // No máximo um teste por minuto: clique duplo não repete a mensagem.
+        idempotencyKey: `${TEST_KEY}${r.id}:${Math.floor(Date.now() / 60_000)}`,
+        payload: { type: "text", text: "Mensagem de teste do Adapter Seller. Se você recebeu, o envio está funcionando." },
+      });
+      if (res.created) await auditFromRequest(db, req, { action: "recipient.test", targetType: "recipient", targetId: r.id, metadata: { phone: maskPhone(r.phoneE164) } });
+      return reply.status(202).send({ created: res.created });
+    },
+  );
+
+  app.post(
     "/batches/:batchId/send",
     {
       preHandler: app.requirePermission("shipping:operate"),
@@ -191,7 +222,7 @@ export const whatsappRoutes: FastifyPluginAsyncZod = async (app) => {
 
   const deliveryItem = z.object({
     id: z.string(),
-    kind: z.enum(["SUMMARY", "LABELS", "PICKING", "REPORT"]),
+    kind: z.enum(["TEST", "SUMMARY", "LABELS", "PICKING", "REPORT"]),
     status: z.enum(["PENDING", "SENDING", "SENT", "FAILED", "UNKNOWN", "CANCELLED"]),
     recipientName: z.string(),
     recipientPhone: z.string(),
@@ -230,7 +261,7 @@ export const whatsappRoutes: FastifyPluginAsyncZod = async (app) => {
         nextCursor: page.nextCursor,
         items: page.items.map((m) => ({
           id: m.id,
-          kind: m.kind,
+          kind: m.idempotencyKey.startsWith(TEST_KEY) ? ("TEST" as const) : m.kind,
           status: m.status,
           recipientName: m.recipient.name,
           recipientPhone: maskPhone(m.recipient.phoneE164),

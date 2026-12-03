@@ -36,6 +36,7 @@ const ACTION_LABEL: Record<string, string> = {
   "file.download": "Arquivo baixado",
   "recipient.create": "Destinatário cadastrado",
   "recipient.update": "Destinatário alterado",
+  "recipient.test": "Mensagem de teste enviada",
   "recipient.verify": "Destinatário verificado",
   "whatsapp.connect": "WhatsApp: conexão pedida",
   "whatsapp.disconnect": "WhatsApp: desconexão pedida",

@@ -79,6 +79,11 @@ test("entra, seleciona pelo teclado e gera um lote com uma chave de repetição"
   expect(posts[0]!.body).toEqual({ accountId: "a1", shipmentIds: ["s1"] });
   expect(posts[0]!.key).toBeTruthy();
   await expect(page.locator('a[href="/api/v1/files/f0/download"]').first()).toBeVisible();
+  await page.goto("/whatsapp");
+  await page.getByRole("button", { name: "Enviar teste" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Enviar teste" }).click();
+  await expect(page.getByText("Teste na fila. Acompanhe no histórico.")).toBeVisible();
+  expect(posts.at(-1)!.path).toBe("/recipients/r1/test");
   // Trocar de página pelo menu, sem recarregar.
   for (const name of ["Visão geral", "Pedidos", "Expedição", "Lotes", "Separação", "Relatórios", "WhatsApp", "Agendamentos", "Integrações", "Configurações"]) {
     await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("link", { name, exact: true }).click();

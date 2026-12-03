@@ -57,7 +57,8 @@ describe("E2E: da conexão ao histórico", () => {
     const owner = await login(ctx.app, t.owner.email);
 
     // Vendas fictícias no simulador: pack com 2 pedidos no mesmo envio, envio simples e um Full.
-    const at = new Date(Date.now() - 3600_000).toISOString();
+    // Segundos atrás: com 1 hora, o teste falhava entre 0h e 1h (as vendas caíam em "ontem").
+    const at = new Date(Date.now() - 5_000).toISOString();
     fake.addShipment("41000000001");
     fake.addShipment("41000000002");
     fake.addShipment("41000000003", { type: "fulfillment" });

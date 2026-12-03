@@ -29,6 +29,8 @@ Interface `WhatsAppProvider` (`packages/integrations/whatsapp`): `sendText`, `se
 - Queda de rede: tenta de novo sozinho (5 s até 5 min). Aparelho desconectado, número recusado ou conexão
   aberta em outro lugar: para e mostra o motivo na tela.
 - Depois de restaurar um backup, desconecte e leia o QR Code de novo: as chaves antigas podem falhar.
+- **Enviar teste** (só OWNER, destinatário verificado, WhatsApp conectado): usa a mesma fila e não precisa de
+  conta do Mercado Livre. No máximo um por destinatário por minuto.
 - `pnpm notifications:once` não envia pelo Baileys (só o worker tem a conexão).
 
 ### Necessário para integrar o Adapter Connect

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { addUser, createTestApp, login, seedTenant, type TestContext } from "./helpers";
 
 let ctx: TestContext;
@@ -29,6 +29,40 @@ describe("destinatários de WhatsApp", () => {
     expect(v.json()).toMatchObject({ status: "VERIFIED" });
     const audit = await ctx.db.auditLog.findFirstOrThrow({ where: { tenantId: t.tenantId, action: "recipient.verify" } });
     expect(JSON.stringify(audit.metadata)).not.toContain(r.phoneE164);
+  });
+
+  it("mensagem de teste: só verificado, só OWNER da organização e sem repetir no mesmo minuto", async () => {
+    const t = await seedTenant(ctx.db);
+    const owner = await login(ctx.app, t.owner.email);
+    const r = (await owner.request({ method: "POST", url: "/api/v1/recipients", payload: { name: "Expedição", phone: phone() } })).json();
+    const url = `/api/v1/recipients/${r.id}/test`;
+    expect((await owner.request({ method: "POST", url })).statusCode).toBe(409);
+    await owner.request({ method: "POST", url: `/api/v1/recipients/${r.id}/verify`, payload: { consentNote: "Autorizou por telefone em 03/12" } });
+
+    const operator = await login(ctx.app, (await addUser(ctx.db, t.tenantId, "OPERATOR")).email);
+    expect((await operator.request({ method: "POST", url })).statusCode).toBe(403);
+    const other = await login(ctx.app, (await seedTenant(ctx.db)).owner.email);
+    expect((await other.request({ method: "POST", url })).statusCode).toBe(404);
+    expect(await ctx.db.outboxMessage.count({ where: { tenantId: t.tenantId } })).toBe(0);
+
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date() });
+    try {
+      const first = await owner.request({ method: "POST", url });
+      expect(first.statusCode, first.body).toBe(202);
+      expect(first.json()).toEqual({ created: true });
+      expect((await owner.request({ method: "POST", url })).json()).toEqual({ created: false });
+    } finally {
+      vi.useRealTimers();
+    }
+    const { items } = (await owner.request({ method: "GET", url: "/api/v1/deliveries" })).json();
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ kind: "TEST", status: "PENDING" });
+    const audit = await ctx.db.auditLog.findMany({ where: { tenantId: t.tenantId, action: "recipient.test" } });
+    expect(audit).toHaveLength(1);
+    expect(JSON.stringify(audit[0]!.metadata)).not.toContain(r.phoneE164);
+
+    await owner.request({ method: "PATCH", url: `/api/v1/recipients/${r.id}`, payload: { canReceiveReports: false } });
+    expect((await owner.request({ method: "POST", url })).statusCode).toBe(409);
   });
 
   it("papéis e isolamento", async () => {

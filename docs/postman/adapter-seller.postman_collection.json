@@ -1887,6 +1887,41 @@
           }
         },
         {
+          "name": "POST /recipients/{recipientId}/test",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recipients/:recipientId/test",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recipients",
+                ":recipientId",
+                "test"
+              ],
+              "variable": [
+                {
+                  "key": "recipientId",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
           "name": "POST /batches/{batchId}/send",
           "request": {
             "method": "POST",

@@ -64,6 +64,7 @@ const BODIES: Record<string, object | undefined> = {
   "POST /whatsapp/connection": { acknowledgeRisk: true },
   "DELETE /whatsapp/connection": undefined,
   "PATCH /recipients/{recipientId}": { canReceiveLabels: true },
+  "POST /recipients/{recipientId}/test": undefined,
   "POST /recipients/{recipientId}/verify": { consentNote: "tentativa cruzada indevida" },
   "POST /batches/{batchId}/send": { acknowledgeReview: true },
   "POST /deliveries/{deliveryId}/resolve": { action: "resend" },

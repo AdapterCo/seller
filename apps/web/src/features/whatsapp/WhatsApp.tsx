@@ -38,7 +38,7 @@ export default function WhatsApp() {
         </Alert>
       ) : null}
       {can("recipients:manage") ? <Connection /> : null}
-      <Recipients />
+      <Recipients connected={!!s?.enabled} />
       <Deliveries />
     </>
   );
@@ -46,7 +46,7 @@ export default function WhatsApp() {
 
 // ───── Destinatários ─────
 
-function Recipients() {
+function Recipients({ connected }: { connected: boolean }) {
   const { can } = useAuth();
   const manage = can("recipients:manage");
   const refresh = useRefresh();
@@ -55,6 +55,7 @@ function Recipients() {
   const [adding, setAdding] = useState(false);
   const [verifying, setVerifying] = useState<Recipient | null>(null);
   const [disabling, setDisabling] = useState<Recipient | null>(null);
+  const [testing, setTesting] = useState<Recipient | null>(null);
   const [allowing, setAllowing] = useState<Recipient | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
@@ -94,6 +95,11 @@ function Recipients() {
         {r.status === "PENDING_VERIFICATION" ? (
           <Button size="sm" variant="secondary" onClick={() => setVerifying(r)}>
             Verificar
+          </Button>
+        ) : null}
+        {r.status === "VERIFIED" && (r.canReceiveReports || r.canReceiveLabels) ? (
+          <Button size="sm" variant="secondary" disabled={!connected} title={connected ? undefined : "Conecte o WhatsApp primeiro"} onClick={() => setTesting(r)}>
+            Enviar teste
           </Button>
         ) : null}
         {r.status === "DISABLED" ? (
@@ -169,6 +175,21 @@ function Recipients() {
         <RecipientForm onDone={() => setAdding(false)} />
       </Dialog>
       {verifying ? <VerifyDialog recipient={verifying} onClose={() => setVerifying(null)} /> : null}
+      <ConfirmDialog
+        open={!!testing}
+        onClose={() => setTesting(null)}
+        title="Enviar mensagem de teste"
+        confirm="Enviar teste"
+        onConfirm={async () => {
+          const res = await api<{ created: boolean }>("POST", `/recipients/${testing!.id}/test`);
+          await refresh("/deliveries", "/whatsapp/status");
+          toast(res.created ? "Teste na fila. Acompanhe no histórico." : "Já foi pedido um teste agora. Espere um minuto para repetir.");
+        }}
+      >
+        <p>
+          {testing?.name} ({testing?.phoneE164}) vai receber uma mensagem real, sem dados de vendas ou compradores.
+        </p>
+      </ConfirmDialog>
       <ConfirmDialog open={!!disabling} onClose={() => setDisabling(null)} title="Desativar destinatário" confirm="Desativar" danger onConfirm={() => patch(disabling!, { status: "DISABLED" }, "Destinatário desativado.")}>
         <p>{disabling?.name} deixa de receber mensagens, inclusive as dos agendamentos. Para voltar, será preciso verificar de novo.</p>
       </ConfirmDialog>
@@ -260,7 +281,7 @@ function VerifyDialog({ recipient, onClose }: { recipient: Recipient; onClose():
 
 // ───── Histórico de envios ─────
 
-const KIND_LABEL: Record<string, string> = { SUMMARY: "Resumo", LABELS: "Etiquetas", PICKING: "Separação", REPORT: "Relatório" };
+const KIND_LABEL: Record<string, string> = { TEST: "Teste", SUMMARY: "Resumo", LABELS: "Etiquetas", PICKING: "Separação", REPORT: "Relatório" };
 const STATUSES: Delivery["status"][] = ["PENDING", "SENDING", "SENT", "FAILED", "UNKNOWN", "CANCELLED"];
 type Action = "mark_sent" | "resend" | "cancel";
 const ACTIONS: Record<Action, { title: string; confirm: string; done: string; text: string }> = {

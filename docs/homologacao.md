@@ -75,6 +75,7 @@ Preencher data, responsável e resultado. Não anexar etiquetas, dados de compra
 | # | Verificação | Esperado | Data / responsável | Resultado |
 |---|---|---|---|---|
 | W0 | Ler o QR Code, reiniciar o worker e desconectar | reconecta sozinho; ao desconectar, some do celular | 2026-12-03 / usuário | parcial: QR Code e reconexão ok; falta desconectar |
+| W0b | Botão **Enviar teste** na tela WhatsApp | mensagem recebida uma vez; histórico "Aceita pelo WhatsApp" | | pendente |
 | W1 | Envio a destinatário autorizado | resumo, separação e etiquetas recebidos uma vez | | pendente |
 | W2 | Destinatário não verificado ou grupo | recusado | | pendente |
 | W3 | Provedor fora do ar | nova tentativa sem duplicar nem regenerar lote | | pendente |
