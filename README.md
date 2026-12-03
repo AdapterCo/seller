@@ -9,7 +9,7 @@ pt-BR, BRL, fuso padrão `America/Sao_Paulo`.
 > sincronização; lotes de etiquetas, PDF único e separação; WhatsApp com fila, destinatários e
 > agendamentos; dashboard, relatórios com CSV, auditoria ampliada, retenção e testes de segurança/E2E).
 > Mercado Livre **não homologado** (aguardando credenciais) e **WhatsApp por QR Code não homologado**
-> (falta o teste com chip separado). Docker/Redis e backup/restauração validados no CI; homologação real pendente ([checklist](docs/homologacao.md)).
+> (QR Code e 1ª mensagem confirmados pelo usuário; faltam os demais itens do checklist). Docker/Redis e backup/restauração validados no CI; homologação real pendente ([checklist](docs/homologacao.md)).
 > Veja [docs/etapas.md](docs/etapas.md) para o plano, o que está pronto e as pendências reais.
 
 ## Stack

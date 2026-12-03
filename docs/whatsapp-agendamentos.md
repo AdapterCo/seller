@@ -1,7 +1,8 @@
 # WhatsApp e agendamentos
 
 Estado: **fila, destinatários, lotes, agendamentos e conexão por QR Code (Baileys) implementados e
-testados com simulador. Envio real ainda não homologado** (falta o teste com o chip separado).
+testados com simulador. Envio real ainda não homologado** (em 2026-12-03
+o usuário confirmou o QR Code e a chegada de uma mensagem; faltam os demais itens do checklist).
 
 ## Provedor
 
