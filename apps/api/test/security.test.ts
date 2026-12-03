@@ -37,6 +37,7 @@ const PUBLIC = new Set([
   "GET /health/ready",
   "POST /auth/login",
   "POST /auth/logout",
+  "POST /auth/password-reset",
   "POST /invites/preview",
   "POST /invites/accept",
   "GET /oauth/mercadolivre/callback",
@@ -48,6 +49,8 @@ const phone = () => `+55119${randomBytes(4).readUInt32BE(0).toString().padStart(
 /** Corpo válido de cada mutação autenticada (para a validação passar e a regra testada decidir). */
 const BODIES: Record<string, object | undefined> = {
   "POST /auth/tenant": { tenantId: randomUUID() },
+  "POST /auth/password": { currentPassword: "senha-qualquer-1", newPassword: "senha-qualquer-2" },
+  "PATCH /tenant/settings": { fileRetentionDays: 1 },
   "PATCH /tenant": { name: "Tentativa" },
   "PATCH /members/{membershipId}": { role: "OWNER" },
   "DELETE /members/{membershipId}": undefined,

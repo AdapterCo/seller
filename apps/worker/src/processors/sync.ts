@@ -1,6 +1,7 @@
 import type { Db } from "@adapter/db";
 import { syncAccount, type SyncDeps, type SyncOutcome } from "@adapter/mercadolivre";
 import { JOBS, syncJobId, type SyncAccountJob } from "@adapter/shared/queues";
+import { storedSettings } from "@adapter/shared/settings";
 import { UnrecoverableError } from "bullmq";
 
 export interface JobQueue {
@@ -11,23 +12,33 @@ export interface JobQueue {
   ): Promise<unknown>;
 }
 
+/** O despacho roda a cada minuto; cada organização sincroniza no próprio intervalo. */
+export const DISPATCH_EVERY_MS = 60_000;
+
 /**
  * Enfileira um job por conta ATIVA (todas as organizações). jobId determinístico impede
  * duplicar uma conta que ainda está na fila; o lease no banco impede execução simultânea.
  */
-export async function dispatchSync(db: Db, queue: JobQueue, kind: SyncAccountJob["kind"]): Promise<number> {
+export async function dispatchSync(db: Db, queue: JobQueue, kind: SyncAccountJob["kind"], defaultIntervalSeconds = 0, now = Date.now()): Promise<number> {
   const accounts = await db.marketplaceAccount.findMany({
     where: { status: "ACTIVE", provider: "MERCADOLIVRE" },
-    select: { id: true, tenantId: true },
+    select: { id: true, tenantId: true, tenant: { select: { settings: true } }, syncState: { select: { lastAttemptAt: true } } },
   });
-  for (const a of accounts) {
+  const due = accounts.filter((a) => {
+    const last = a.syncState?.lastAttemptAt;
+    if (kind !== "AUTO" || !last) return true;
+    const interval = (storedSettings(a.tenant.settings).pollIntervalSeconds ?? defaultIntervalSeconds) * 1000;
+    // Meia volta de folga: a tentativa anterior começou um pouco depois do despacho.
+    return now - last.getTime() >= interval - DISPATCH_EVERY_MS / 2;
+  });
+  for (const a of due) {
     await queue.add(
       JOBS.syncAccount,
       { tenantId: a.tenantId, accountId: a.id, kind },
       { jobId: syncJobId(a.id, kind), removeOnComplete: true, removeOnFail: true, attempts: 3, backoff: { type: "exponential", delay: 30_000 } },
     );
   }
-  return accounts.length;
+  return due.length;
 }
 
 /**

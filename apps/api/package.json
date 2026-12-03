@@ -6,10 +6,11 @@
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=../../.env src/server.ts",
     "start": "node dist/server.js",
-    "build": "node ../../infra/scripts/bundle.mjs src/server.ts src/cli/bootstrap-owner.ts",
+    "build": "node ../../infra/scripts/bundle.mjs src/server.ts src/cli/bootstrap-owner.ts src/cli/password-reset-link.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "bootstrap:owner": "tsx --env-file-if-exists=../../.env src/cli/bootstrap-owner.ts"
+    "bootstrap:owner": "tsx --env-file-if-exists=../../.env src/cli/bootstrap-owner.ts",
+    "password:reset-link": "tsx --env-file-if-exists=../../.env src/cli/password-reset-link.ts"
   },
   "dependencies": {
     "@adapter/db": "workspace:*",

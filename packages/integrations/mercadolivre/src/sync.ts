@@ -1,5 +1,6 @@
 import type { Db } from "@adapter/db";
 import type { NormalizedOrder } from "@adapter/shared/marketplace";
+import { storedSettings } from "@adapter/shared/settings";
 import type { MlApi } from "./api";
 import { evaluateShipment } from "./eligibility";
 import { MlApiError } from "./http";
@@ -75,7 +76,7 @@ export async function syncAccount(
   const { db } = deps;
   const { tenantId, accountId } = job;
 
-  const account = await db.marketplaceAccount.findFirst({ where: { id: accountId, tenantId } });
+  const account = await db.marketplaceAccount.findFirst({ where: { id: accountId, tenantId }, include: { tenant: { select: { settings: true } } } });
   if (!account) return { result: "ACCOUNT_INACTIVE", status: "NOT_FOUND" };
   if (account.status !== "ACTIVE") return { result: "ACCOUNT_INACTIVE", status: account.status };
 
@@ -101,7 +102,7 @@ export async function syncAccount(
     job.kind === "RECONCILE"
       ? new Date(windowTo.getTime() - cfg.reconcileDays * 24 * HOUR)
       : initial
-        ? new Date(windowTo.getTime() - cfg.initialImportDays * 24 * HOUR)
+        ? new Date(windowTo.getTime() - (storedSettings(account.tenant.settings).initialImportDays ?? cfg.initialImportDays) * 24 * HOUR)
         : new Date(state.cursorAt!.getTime() - cfg.overlapMs),
   );
 

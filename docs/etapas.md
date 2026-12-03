@@ -8,7 +8,7 @@ testes e build passando.
 | 1 | Inspeção, ADRs, monorepo, Docker, banco, autenticação e isolamento | **Concluída** |
 | 2 | OAuth + cliente Mercado Livre, polling/reconciliação, telas Contas/Vendas | **Concluída** (não homologada com conta real) |
 | 3 | Elegibilidade, lotes, união de PDF, storage, lista de separação, Expedição | **Concluída** (não homologada com conta real/impressora) |
-| 4 | WhatsApp provider, outbox, destinatários, agendamentos | **Concluída** (Baileys por QR Code pronto; conexão real confirmada; envio pelo sistema não testado) |
+| 4 | WhatsApp provider, outbox, destinatários, agendamentos | **Concluída** (Baileys por QR Code pronto; conexão real confirmada; mensagem de teste recebida; lotes e agendamentos não homologados) |
 | 5 | Dashboard, relatórios, auditoria ampliada, retenção, testes de segurança e E2E | **Concluída** |
 | 6 | Compose produção, documentação, backup/restore testado, checklist de homologação | **Concluída** (homologação real pendente) |
 
@@ -131,11 +131,22 @@ testes e build passando.
   produção com a CSP do nginx e **API simulada**. Verifica 14 telas em 360–1920 px, claro e escuro, sem rolagem
   lateral nem erro no console, e o fluxo login → seleção → lote. Roda no CI.
 
+## Senha, backup diário, operação e teste completo — entregue
+
+- **Senha**: troca em Minha conta (encerra as outras sessões) e link de uso único criado no servidor. Sem
+  tabela nova: a assinatura do link inclui o hash da senha atual, e trocá-la invalida todos os links.
+- **Backup diário**: `install-backup.sh` (timer do systemd) e limpeza das cópias antigas.
+- **Operação**: intervalo de sincronização, guarda de arquivos e primeira importação por organização, com
+  limites no servidor (`tenants.settings`). O worker verifica a cada minuto quais contas estão no horário.
+- **Navegador na pilha completa**: `pnpm --filter @adapter/web e2e:stack`, no job `stack`. Rodou localmente com
+  API, banco e telas reais, mas sem Redis (filas acionadas por comando) e com servidor de desenvolvimento.
+  O timer de backup e a versão Docker deste teste só rodam no GitHub Actions.
+
 ## Pendências reais e limitações conhecidas
 
 - **WhatsApp não homologado**: em 2026-12-03 o usuário confirmou
-  a leitura do QR Code e a reconexão após reiniciar o worker. Nenhum envio do sistema foi comprovado:
-  resumos e lotes exigem conta do Mercado Livre ativa ([homologacao.md](homologacao.md)).
+  a leitura do QR Code, a reconexão após reiniciar o worker e o recebimento da mensagem de teste.
+  Resumos e lotes exigem conta do Mercado Livre ativa ([homologacao.md](homologacao.md)).
 - Verificação de destinatário é por atestação do OWNER; verificação por código depende do provedor real.
 
 - **Etiquetas não homologadas**: falta conferir PDF real, leitura do código na impressora e presença de
@@ -146,8 +157,8 @@ testes e build passando.
 - Limites de paginação e de taxa da API não estão documentados; adotados valores conservadores.
 - "Desconectar" não revoga o grant no Mercado Livre (endpoint não confirmado); o vendedor revoga no painel.
 - Docker, Redis e backup/restauração validados só no GitHub Actions; VPS, Cloudflare/TLS e carga real não testados.
-- Sem envio de e-mail: convites são links copiados pelo OWNER. Não há recuperação de senha por e-mail;
-  enquanto isso, um OWNER pode remover e reconvidar o usuário.
+- Sem envio de e-mail: convites são links copiados pelo OWNER. Senha esquecida: link criado por
+  comando no servidor ([operacao.md](operacao.md)).
 - Isolamento é aplicado na aplicação (todas as consultas filtram `tenant_id`) e reforçado por FKs compostas;
   Row Level Security do Postgres fica como endurecimento futuro (ADR 0002).
 - Dados fictícios de desenvolvimento vêm do simulador (`pnpm fake:ml`), que alimenta o fluxo real de
@@ -157,6 +168,7 @@ testes e build passando.
 - Relatório e exportação são síncronos (até 366 dias / 200 mil linhas); volumes maiores exigiriam
   exportação em fila. Taxas e valor líquido não são exibidos (sem dado oficial importado).
 - O E2E de navegador usa API simulada; o fluxo com banco e filas reais é testado pela API e no job
-  `stack`. Não há teste de navegador contra a pilha completa.
+  `stack`. O job `stack` também roda um navegador contra a pilha completa
+  (só o Mercado Livre é simulado).
 - Banco de desenvolvimento local criado antes da correção de fuso tem registros antigos deslocados
   em 3 h (dados fictícios); recriar `.data/postgres` se incomodar.

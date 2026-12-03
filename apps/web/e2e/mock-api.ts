@@ -65,6 +65,7 @@ const list = (...items: unknown[]) => ({ items, nextCursor: null });
 
 export const responses: Record<string, unknown> = {
   "/auth/me": me,
+  "/tenant/settings": { pollIntervalSeconds: 120, fileRetentionDays: 7, initialImportDays: 7 },
   "/accounts": { items: [account], integrationConfigured: true },
   "/dashboard/summary": dashboard,
   "/orders": list(order),

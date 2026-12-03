@@ -1,5 +1,6 @@
 import type { Db, Prisma } from "@adapter/db";
 import { evaluateShipment, MlApiError, type MlApi, type TokenService } from "@adapter/mercadolivre";
+import { storedSettings } from "@adapter/shared/settings";
 import type { Storage } from "@adapter/storage";
 import { mergePdfs, splitPages, validatePdf } from "./pdf";
 import { buildPicking, pickingCsv, pickingPdf, type ShipmentSnapshot } from "./picking";
@@ -78,8 +79,9 @@ export async function processBatch(deps: GenerateDeps, job: { tenantId: string; 
 
   const batch = await db.labelBatch.findFirstOrThrow({
     where: { id: batchId, tenantId },
-    include: { account: true, tenant: { select: { timezone: true } } },
+    include: { account: true, tenant: { select: { timezone: true, settings: true } } },
   });
+  const retentionDays = storedSettings(batch.tenant.settings).fileRetentionDays ?? cfg.retentionDays;
   const timeZone = cfg.timeZone ?? batch.tenant.timezone;
   const items = await db.labelBatchItem.findMany({ where: { batchId, tenantId }, include: { shipment: true }, orderBy: { position: "asc" } });
 
@@ -118,7 +120,7 @@ export async function processBatch(deps: GenerateDeps, job: { tenantId: string; 
         labelStorageKey: obj.key,
         labelSha256: obj.sha256,
         labelPages: pages,
-        labelExpiresAt: new Date(now().getTime() + cfg.retentionDays * 86400_000),
+        labelExpiresAt: new Date(now().getTime() + retentionDays * 86400_000),
         status: "GENERATED",
         errorCode: null,
         errorMessage: null,
@@ -239,7 +241,7 @@ export async function processBatch(deps: GenerateDeps, job: { tenantId: string; 
     const failed = items.filter((i) => i.status === "FAILED");
     const invalidated = items.filter((i) => i.status === "INVALIDATED");
     const status = generated.length === 0 ? "FAILED" : failed.length > 0 ? "PARTIAL" : "READY";
-    const expiresAt = new Date(now().getTime() + cfg.retentionDays * 86400_000);
+    const expiresAt = new Date(now().getTime() + retentionDays * 86400_000);
     const previousFiles = await db.fileArtifact.findMany({ where: { batchId, tenantId, deletedAt: null } });
 
     await db.$transaction(async (tx) => {

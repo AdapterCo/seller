@@ -144,6 +144,25 @@ jobs:
       - name: Backup cifrado
         run: infra/scripts/backup.sh "$RUNNER_TEMP/backups" 2>&1 | tee -a "$RUNNER_TEMP/steps.log"
 
+      - name: Backup diário (systemd) e limpeza das cópias antigas
+        run: |
+          exec > >(tee -a "$RUNNER_TEMP/steps.log") 2>&1
+          dest=$RUNNER_TEMP/daily
+          mkdir -p "$dest/adapter-seller-20200101-000000Z" "$dest/adapter-seller-20200102-000000Z" "$dest/outra-pasta"
+          install() { sudo env COMPOSE_FILE="$COMPOSE_FILE" BACKUP_DIR="$dest" BACKUP_KEEP=2 BACKUP_PASSPHRASE_FILE="$RUNNER_TEMP/daily-pass" infra/scripts/install-backup.sh; }
+          install
+          systemctl is-enabled adapter-seller-backup.timer
+          systemctl is-active adapter-seller-backup.timer
+          test "$(sudo stat -c %a "$RUNNER_TEMP/daily-pass")" = 600
+          test "$(sudo ls "$dest" | grep -c '^adapter-seller-')" = 2
+          sudo test ! -e "$dest/adapter-seller-20200101-000000Z"
+          sudo test -d "$dest/outra-pasta"
+          # Instalar de novo não troca a senha das cópias já feitas.
+          before=$(sudo sha256sum "$RUNNER_TEMP/daily-pass")
+          install
+          test "$before" = "$(sudo sha256sum "$RUNNER_TEMP/daily-pass")"
+          sudo systemctl disable --now adapter-seller-backup.timer
+
       - name: Backup inválido é recusado sem alterar o ambiente
         run: |
           exec > >(tee -a "$RUNNER_TEMP/steps.log") 2>&1
@@ -167,6 +186,44 @@ jobs:
       - name: Verificação após a restauração
         run: node infra/ci/smoke.mjs verify 2>&1 | tee -a "$RUNNER_TEMP/steps.log"
 
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Navegador contra a pilha completa (só o Mercado Livre é simulado)
+        run: |
+          exec > >(tee -a "$RUNNER_TEMP/steps.log") 2>&1
+          # Instalação vazia: o teste conecta a conta do zero.
+          docker compose down -v --remove-orphans
+          docker compose up -d
+          infra/scripts/wait-healthy.sh 240 postgres redis fake-ml api worker adapter-seller-web
+          export BOOTSTRAP_OWNER_PASSWORD="$SMOKE_PASSWORD"
+          docker compose run --rm -T -e BOOTSTRAP_OWNER_PASSWORD api             node dist/cli/bootstrap-owner.js --email "$SMOKE_EMAIL" --name "Responsavel CI" --org "Loja CI"
+          link=$(docker compose run --rm -T api node dist/cli/password-reset-link.js --email "$SMOKE_EMAIL" | grep -o 'https://[^[:space:]]*')
+          echo "::add-mask::$link"
+          # TLS local: o cookie de sessão de produção só existe em HTTPS.
+          tls=$RUNNER_TEMP/tls
+          mkdir -p "$tls"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=seller.ci.test" -keyout "$tls/k.pem" -out "$tls/c.pem" 2>/dev/null
+          cat > "$tls/site.conf" <<'CONF'
+          server {
+            listen 8443 ssl;
+            ssl_certificate /tls/c.pem;
+            ssl_certificate_key /tls/k.pem;
+            location / {
+              proxy_pass http://127.0.0.1:8088;
+              proxy_set_header Host seller.ci.test;
+              proxy_set_header X-Forwarded-For $remote_addr;
+              proxy_set_header X-Forwarded-Proto https;
+            }
+          }
+          CONF
+          docker run -d --name tls --network host -v "$tls:/tls:ro" -v "$tls/site.conf:/etc/nginx/conf.d/default.conf:ro" nginx:1.26-alpine
+          pnpm install --frozen-lockfile
+          pnpm --filter @adapter/web exec playwright install --with-deps chromium
+          STACK_ORIGIN="$SMOKE_ORIGIN" STACK_EMAIL="$SMOKE_EMAIL" STACK_RESET_LINK="$link"             STACK_RESOLVE="seller.ci.test:443 127.0.0.1:8443" pnpm --filter @adapter/web e2e:stack
+
       - name: Diagnóstico em caso de falha
         if: failure()
         run: |
@@ -180,4 +237,6 @@ jobs:
 
       - name: Limpeza
         if: always()
-        run: docker compose down -v --remove-orphans || true
+        run: |
+          docker rm -f tls || true
+          docker compose down -v --remove-orphans || true

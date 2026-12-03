@@ -37,6 +37,27 @@ describe("despacho de sincronização", () => {
     expect(added.some((j) => j.data.tenantId === t2.id && j.data.accountId !== active2.id)).toBe(false);
   });
 
+  it("respeita o intervalo da organização; a reconciliação não espera", async () => {
+    const now = Date.now();
+    const mk = async (settings: object, secondsAgo: number) => {
+      const t = await db.tenant.create({ data: { name: "I", slug: `i-${randomUUID()}`, settings } });
+      const acc = await db.marketplaceAccount.create({ data: { tenantId: t.id, provider: "MERCADOLIVRE", sellerId: randomUUID() } });
+      await db.syncState.create({ data: { tenantId: t.id, accountId: acc.id, lastAttemptAt: new Date(now - secondsAgo * 1000) } });
+      return acc.id;
+    };
+    const slow = await mk({ pollIntervalSeconds: 600 }, 300);
+    const slowDue = await mk({ pollIntervalSeconds: 600 }, 598);
+    const fallback = await mk({ pollIntervalSeconds: "inválido" }, 58);
+    const fallbackDue = await mk({}, 118);
+    const run = async (kind: "AUTO" | "RECONCILE") => {
+      const ids: string[] = [];
+      await dispatchSync(db, { add: async (_n, data) => void ids.push(data.accountId) }, kind, 120, now);
+      return [slow, slowDue, fallback, fallbackDue].filter((id) => ids.includes(id));
+    };
+    expect(await run("AUTO")).toEqual([slowDue, fallbackDue]);
+    expect(await run("RECONCILE")).toEqual([slow, slowDue, fallback, fallbackDue]);
+  });
+
   it("falha transitória lança para o BullMQ refazer; conta inativa encerra sem retry", async () => {
     const fake = new FakeMercadoLivre();
     const ring = parseKeyRing(`v1:${randomBytes(32).toString("base64")}`);

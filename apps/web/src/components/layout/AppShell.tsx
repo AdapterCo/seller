@@ -6,6 +6,7 @@ import {
   CircleAlert,
   ClipboardList,
   House,
+  KeyRound,
   Layers,
   LogOut,
   Menu as MenuIcon,
@@ -61,7 +62,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
   },
 ];
 
-const SUBPAGES: Record<string, string> = { "/configuracoes/usuarios": "Usuários", "/configuracoes/auditoria": "Auditoria" };
+const SUBPAGES: Record<string, string> = { "/configuracoes/usuarios": "Usuários", "/configuracoes/auditoria": "Auditoria", "/conta": "Minha conta" };
 const SIDEBAR_KEY = "adapter-seller.menu-recolhido";
 
 function Nav({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
@@ -272,7 +273,11 @@ function UserMenu() {
             ))}
           </select>
         </label>
-        <button type="button" onClick={() => void logout()} className="mt-1 flex min-h-11 w-full items-center gap-3 rounded-lg px-3 hover:bg-subtle">
+        <Link to="/conta" onClick={() => ref.current && (ref.current.open = false)} className="mt-1 flex min-h-11 items-center gap-3 rounded-lg px-3 hover:bg-subtle">
+          <KeyRound className="size-[18px]" aria-hidden />
+          Minha conta
+        </Link>
+        <button type="button" onClick={() => void logout()} className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 hover:bg-subtle">
           <LogOut className="size-[18px]" aria-hidden />
           Sair
         </button>

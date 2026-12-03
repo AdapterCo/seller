@@ -105,9 +105,9 @@ export class SessionService {
     await this.db.session.updateMany({ where: { id: sessionId, revokedAt: null }, data: { revokedAt: new Date() } });
   }
 
-  async revokeAllForUser(userId: string, tenantId?: string): Promise<void> {
-    await this.db.session.updateMany({
-      where: { userId, revokedAt: null, ...(tenantId ? { tenantId } : {}) },
+  async revokeAllForUser(userId: string, exceptSessionId?: string, tx: Pick<Db, "session"> = this.db): Promise<void> {
+    await tx.session.updateMany({
+      where: { userId, revokedAt: null, ...(exceptSessionId ? { id: { not: exceptSessionId } } : {}) },
       data: { revokedAt: new Date() },
     });
   }

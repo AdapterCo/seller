@@ -4,7 +4,7 @@ import { responses } from "./mock-api";
 
 // A mesma política de segurança do nginx de produção.
 const csp = /Content-Security-Policy "([^"]+)"/.exec(readFileSync(new URL("../../../infra/docker/nginx.conf", import.meta.url), "utf8"))![1]!;
-const PAGES = ["/", "/pedidos", "/pedidos/o1", "/expedicao", "/lotes", "/lotes/b1", "/separacao", "/whatsapp", "/agendamentos", "/relatorios", "/integracoes", "/configuracoes", "/configuracoes/usuarios", "/configuracoes/auditoria"];
+const PAGES = ["/", "/pedidos", "/pedidos/o1", "/expedicao", "/lotes", "/lotes/b1", "/separacao", "/whatsapp", "/agendamentos", "/relatorios", "/integracoes", "/configuracoes", "/configuracoes/usuarios", "/configuracoes/auditoria", "/conta"];
 
 /** API simulada: rota sem resposta definida vira erro e reprova o teste. */
 async function setup(page: Page, signedIn = true) {

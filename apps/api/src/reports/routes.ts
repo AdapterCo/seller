@@ -1,6 +1,7 @@
 import type { Db } from "@adapter/db";
 import { Errors } from "@adapter/shared";
 import { isValidDay, todayIn } from "@adapter/shared/time";
+import { storedSettings } from "@adapter/shared/settings";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { auditFromRequest } from "../audit/service";
@@ -126,6 +127,8 @@ export const reportRoutes: FastifyPluginAsyncZod = async (app) => {
       const obj = await app.storage.put(Buffer.from(csv, "utf8"), { prefix: "reports" });
       const range = q.from === q.to ? q.from : `${q.from}_a_${q.to}`;
       const fileName = `relatorio_vendas_${req.body.type === "orders" ? "pedidos" : "produtos"}_${range}.csv`;
+      const { settings } = await db.tenant.findUniqueOrThrow({ where: { id: auth.tenantId }, select: { settings: true } });
+      const retentionDays = storedSettings(settings).fileRetentionDays ?? app.config.env.FILE_RETENTION_DAYS;
       const file = await db.fileArtifact.create({
         data: {
           tenantId: auth.tenantId,
@@ -136,7 +139,7 @@ export const reportRoutes: FastifyPluginAsyncZod = async (app) => {
           sha256: obj.sha256,
           bytes: obj.bytes,
           createdById: auth.userId,
-          expiresAt: new Date(Date.now() + app.config.env.FILE_RETENTION_DAYS * 86_400_000),
+          expiresAt: new Date(Date.now() + retentionDays * 86_400_000),
         },
       });
       await auditFromRequest(db, req, {

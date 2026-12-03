@@ -65,10 +65,34 @@ docker compose logs -f --tail=100 api worker
    incompatível, restaure o backup feito antes do deploy (abaixo). Nunca rode migrations destrutivas
    sem backup verificado e autorização.
 
+## Senha esquecida
+
+Cria um link válido por 60 minutos e uma única vez. A senha atual vale até o link ser usado; depois, todas
+as sessões da pessoa são encerradas. A criação e o uso ficam na auditoria.
+
+```bash
+docker compose run --rm api node dist/cli/password-reset-link.js --email voce@empresa.com.br
+```
+
+Quem lembra a senha usa **Minha conta** no menu do usuário.
+
 ## Backup
 
-`infra/scripts/backup.sh` gera banco + arquivos privados cifrados (gpg), manifesto e checksums. Agende
-diariamente e copie para **fora da VPS**; a retenção das cópias fica a cargo do operador.
+`infra/scripts/backup.sh` gera banco + arquivos privados cifrados (gpg), manifesto e checksums.
+
+**Diário, automático** (timer do systemd, 03:00; mantém 14 cópias; exige root):
+
+```bash
+sudo bash infra/scripts/install-backup.sh
+systemctl list-timers adapter-seller-backup.timer        # próxima execução
+journalctl -u adapter-seller-backup.service -n 20        # resultado da última
+```
+
+Opções: `BACKUP_DIR`, `BACKUP_KEEP`, `BACKUP_PASSPHRASE_FILE`. A senha é gerada em
+`/root/.adapter-seller-backup-pass` na primeira vez: guarde uma cópia **fora da VPS**, junto com cópias
+dos backups. O timer não avisa quando falha nem copia para fora da máquina.
+
+**Manual:**
 
 ```bash
 BACKUP_PASSPHRASE_FILE=/root/.adapter-seller-backup-pass infra/scripts/backup.sh /srv/backups/adapter-seller
@@ -96,6 +120,8 @@ com WhatsApp real ativo, revise as entregas para não reenviar.
 - **Nunca** `docker compose down -v` (apaga banco, filas e arquivos).
 - Redis usa AOF e `noeviction` (exigido pelo BullMQ); monitore memória.
 - Logs: driver json-file com rotação (10 MB × 5 por serviço).
+- Intervalo de sincronização, guarda de arquivos e primeira importação: cada organização muda em
+  Configurações; as variáveis do `.env` são só o padrão inicial.
 - Retenção automática (worker): arquivos 7 dias, logs operacionais 30 dias, auditoria 365 dias —
   ajuste com `FILE_RETENTION_DAYS`, `OPERATIONAL_LOG_RETENTION_DAYS`, `AUDIT_RETENTION_DAYS`
   ([relatorios.md](relatorios.md)).

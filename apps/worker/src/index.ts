@@ -2,7 +2,7 @@
  * Worker: processo independente da API HTTP. Executa jobs agendados e assíncronos via
  * BullMQ (Redis):
  * - manutenção: limpeza de credenciais efêmeras (hora em hora);
- * - sync: polling incremental de cada conta ativa (POLL_INTERVAL_SECONDS) e reconciliação
+ * - sync: polling incremental de cada conta ativa (intervalo da organização) e reconciliação
  *   diária (03:30 no fuso TZ). Agendadores idempotentes sobrevivem a reinícios.
  */
 import { createPrisma } from "@adapter/db";
@@ -18,7 +18,7 @@ import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import pino from "pino";
 import { purgeExpired } from "./processors/maintenance";
-import { dispatchSync, runSyncJob, type JobQueue } from "./processors/sync";
+import { DISPATCH_EVERY_MS, dispatchSync, runSyncJob, type JobQueue } from "./processors/sync";
 import { recoverBatches, runGenerateJob, type BatchJobQueue } from "./processors/batches";
 import { processBatch, purgeExpiredFiles } from "@adapter/expedition";
 import { createWhatsAppProvider } from "@adapter/whatsapp";
@@ -94,7 +94,7 @@ async function main() {
 
     await syncQueue.upsertJobScheduler(
       JOBS.syncDispatch,
-      { every: env.POLL_INTERVAL_SECONDS * 1000 },
+      { every: DISPATCH_EVERY_MS },
       { name: JOBS.syncDispatch, opts: { removeOnComplete: 20, removeOnFail: 50 } },
     );
     await syncQueue.upsertJobScheduler(
@@ -109,7 +109,7 @@ async function main() {
         async (job) => {
           if (job.name === JOBS.syncDispatch || job.name === JOBS.reconcileDispatch) {
             const kind = job.name === JOBS.syncDispatch ? "AUTO" : "RECONCILE";
-            const count = await dispatchSync(db, syncQueue as unknown as JobQueue, kind);
+            const count = await dispatchSync(db, syncQueue as unknown as JobQueue, kind, env.POLL_INTERVAL_SECONDS);
             return { dispatched: count };
           }
           if (job.name === JOBS.syncAccount) {

@@ -9,6 +9,8 @@ import { useAuth } from "../services/auth";
 
 const Login = lazy(() => import("../features/auth/Login"));
 const AcceptInvite = lazy(() => import("../features/auth/AcceptInvite"));
+const ResetPassword = lazy(() => import("../features/auth/ResetPassword"));
+const MyAccount = lazy(() => import("../features/auth/MyAccount"));
 const Dashboard = lazy(() => import("../features/dashboard/Dashboard"));
 const Orders = lazy(() => import("../features/orders/Orders"));
 const OrderPage = lazy(() => import("../features/orders/OrderDetail"));
@@ -82,7 +84,9 @@ export function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/convite" element={<AcceptInvite />} />
+        <Route path="/nova-senha" element={<ResetPassword />} />
         <Route element={<Protected />}>
+          <Route path="/conta" element={<MyAccount />} />
           <Route element={<Guard permission="sales:read" />}>
             <Route index element={<Dashboard />} />
             <Route path="/pedidos" element={<Orders />} />

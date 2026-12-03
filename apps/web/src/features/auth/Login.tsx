@@ -49,7 +49,7 @@ export default function Login() {
         <Button type="submit" loading={formState.isSubmitting}>
           Entrar
         </Button>
-        <p className="text-xs text-muted">O acesso é por convite. Peça ao administrador da sua organização.</p>
+        <p className="text-xs text-muted">O acesso é por convite. Se esqueceu a senha, peça um link de nova senha ao administrador.</p>
       </form>
     </AuthPage>
   );

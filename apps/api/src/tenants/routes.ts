@@ -1,4 +1,5 @@
 import { Errors, ROLES } from "@adapter/shared";
+import { settingsDefaults, storedSettings, tenantSettingsSchema } from "@adapter/shared/settings";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { auditFromRequest } from "../audit/service";
@@ -63,6 +64,32 @@ export const tenantRoutes: FastifyPluginAsyncZod = async (app) => {
       });
       await auditFromRequest(db, req, { action: "tenant.update", targetType: "tenant", targetId: tenantId, metadata: { fields: Object.keys(req.body) } });
       return updated;
+    },
+  );
+
+  const readSettings = async (tenantId: string) => {
+    const { settings } = await db.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { settings: true } });
+    return { ...settingsDefaults(app.config.env), ...storedSettings(settings) };
+  };
+
+  app.get(
+    "/tenant/settings",
+    { preHandler: app.requirePermission("org:manage"), schema: { tags: ["tenant"], response: { 200: tenantSettingsSchema } } },
+    async (req) => readSettings(authOf(req).tenantId),
+  );
+
+  app.patch(
+    "/tenant/settings",
+    {
+      preHandler: app.requirePermission("org:manage"),
+      schema: { tags: ["tenant"], body: tenantSettingsSchema.partial(), response: { 200: tenantSettingsSchema } },
+    },
+    async (req) => {
+      const { tenantId } = authOf(req);
+      // Mescla no banco: edições simultâneas de campos diferentes não se perdem.
+      await db.$executeRaw`UPDATE tenants SET settings = settings || ${JSON.stringify(req.body)}::jsonb, updated_at = now() WHERE id = ${tenantId}::uuid`;
+      await auditFromRequest(db, req, { action: "tenant.update", targetType: "tenant", targetId: tenantId, metadata: { ...req.body } });
+      return readSettings(tenantId);
     },
   );
 
