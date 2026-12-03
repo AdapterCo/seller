@@ -144,6 +144,7 @@ export class WhatsAppSessions {
     this.entries.set(tenantId, entry);
     const fail = (err: unknown) => log.error({ tenantId, err: (err as Error).name }, "falha ao gravar a sessão do WhatsApp");
 
+    let writes: Promise<void> = Promise.resolve();
     socket.ev.on("creds.update", (update) => {
       Object.assign(store.state.creds, update);
       store.saveCreds().catch(fail);
@@ -174,7 +175,8 @@ export class WhatsAppSessions {
           }
         }
       };
-      work().catch(fail);
+      // Em série: "abriu" gravado depois de "caiu" deixaria a tela mostrando conectado.
+      writes = writes.then(work).catch(fail);
     });
   }
 
