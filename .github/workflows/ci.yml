@@ -95,7 +95,10 @@ jobs:
           docker run -d --name vizinho --network proxy_network --network-alias api --network-alias web nginx:1.26-alpine
 
       - name: Build das imagens de produção
-        run: docker compose build
+        run: |
+          # Simula servidor com umask 077: as imagens não podem depender das permissões do host.
+          chmod -R go-rwx apps packages infra/docker
+          docker compose build
 
       - name: Subir a pilha e aguardar healthchecks
         run: |

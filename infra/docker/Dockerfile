@@ -10,6 +10,8 @@ FROM ${NODE_IMAGE} AS build
 RUN npm install -g pnpm@10.13.1
 WORKDIR /app
 COPY . .
+# umask restritivo no host (ex.: 077) deixaria migrations e favicon ilegíveis para usuários sem root.
+RUN chmod -R a+rX .
 ARG VITE_APP_NAME="Adapter Seller"
 ENV VITE_APP_NAME=${VITE_APP_NAME} \
     PRISMA_HIDE_UPDATE_MESSAGE=1
@@ -56,7 +58,7 @@ CMD ["node", "--enable-source-maps", "dist/index.js"]
 
 # ───────── web: SPA estática + proxy /api → api ─────────
 FROM ${NGINX_IMAGE} AS web
-COPY infra/docker/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/infra/docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1
