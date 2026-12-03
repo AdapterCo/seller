@@ -105,10 +105,39 @@ describe("lotes de etiquetas via API", () => {
     expect(csv.body).toContain("SKU-001");
     expect(await ctx.db.auditLog.count({ where: { tenantId: t.tenantId, action: "file.download" } })).toBe(2);
 
+    const picking = (await owner.request({ method: "GET", url: `/api/v1/batches/${batchId}/picking` })).json();
+    expect(picking).toMatchObject({ totalUnits: 4, totalShipments: 2, totalOrders: 2 });
+    expect(picking.lines).toHaveLength(1);
+    expect(picking.lines[0]).toMatchObject({ sku: "SKU-001", units: 4 });
+    expect(picking.lines[0].shipments).toHaveLength(2);
+
+    const list = async (qs: string) => (await owner.request({ method: "GET", url: `/api/v1/batches?${qs}` })).json().items;
+    expect((await list("from=2020-01-01&to=2020-01-02")).length).toBe(0);
+    expect((await list("from=2020-01-01&to=2999-01-01"))[0]).toMatchObject({ id: batchId, origin: "MANUAL" });
+
     const confirm = await owner.request({ method: "POST", url: `/api/v1/batches/${batchId}/confirm-print`, payload: {} });
     expect(confirm.json()).toEqual({ confirmed: 2 });
     const summary = (await owner.request({ method: "GET", url: `/api/v1/shipments/summary?accountId=${account.id}` })).json();
-    expect(summary).toMatchObject({ generated: 2, printConfirmed: 2, eligible: 0 });
+    expect(summary).toMatchObject({ generated: 2, printConfirmed: 2, eligible: 0, batchesToday: 1 });
+  });
+
+  it("envios com produtos, busca e vários estados; detalhe do pedido", async () => {
+    const { t, shipments, owner } = await setup();
+    const other = await setup();
+    const get = async (url: string) => (await owner.request({ method: "GET", url: `/api/v1${url}` })).json();
+    const all = await get("/shipments?labelState=ELIGIBLE,WAITING&q=sku-001");
+    expect(all.items).toHaveLength(2);
+    expect(all.items[0]).toMatchObject({ units: 2, products: [{ sku: "SKU-001", title: "Suporte", quantity: 2 }] });
+    expect((await get(`/shipments?q=${shipments[0]!.externalId}`)).items).toHaveLength(1);
+    expect((await get("/shipments?q=%25")).items).toHaveLength(0);
+    expect((await owner.request({ method: "GET", url: "/api/v1/shipments?labelState=ERRADO" })).statusCode).toBe(400);
+
+    const order = await ctx.db.order.findFirstOrThrow({ where: { tenantId: t.tenantId } });
+    expect(await get(`/orders/${order.id}`)).toMatchObject({ externalId: order.externalId, accountName: "Loja Fixture", batches: [] });
+    expect((await get("/orders?logistic=seller")).items).toHaveLength(2);
+    expect((await get("/orders?logistic=full")).items).toHaveLength(0);
+    const foreign = await ctx.db.order.findFirstOrThrow({ where: { tenantId: other.t.tenantId } });
+    expect((await owner.request({ method: "GET", url: `/api/v1/orders/${foreign.id}` })).statusCode).toBe(404);
   });
 
   it("exige Idempotency-Key, reprint com motivo e permissões por papel", async () => {

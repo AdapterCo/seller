@@ -201,6 +201,11 @@ describe("dashboard", () => {
     expect(new Date(d.lastSyncAt).getTime()).toBeGreaterThan(Date.now() - 120_000);
     expect(d.deliveries).toMatchObject({ pending: 0, unknown: 0, failed: 0 });
 
+    // Por hora local: 12:00Z = 9 h em São Paulo. Dia anterior: só o pedido das 23:30 do dia 29.
+    expect(d.sales.byHour).toHaveLength(24);
+    expect(d.sales.byHour[9]).toEqual({ hour: 9, orders: 1, gross: [{ currency: "BRL", amount: "59.70" }] });
+    expect(d.sales.previous).toEqual({ orders: 1, units: 1, gross: [{ currency: "BRL", amount: "5.00" }] });
+
     // Sem período: padrão é hoje no fuso da organização.
     const today = (await owner.request({ method: "GET", url: "/api/v1/dashboard/summary" })).json();
     expect(today.period.from).toBe(today.period.to);

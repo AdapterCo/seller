@@ -3,7 +3,7 @@ import { z } from "zod";
 import { authOf } from "../plugins/auth";
 import { whatsappAvailability } from "../whatsapp/connection";
 import { reportFilters, resolveReportQuery, runReport } from "../reports/routes";
-import { salesReport } from "../reports/service";
+import { previousTotals, salesByHour, salesReport } from "../reports/service";
 
 const money = z.object({ currency: z.string(), amount: z.string() });
 const DAY = 86_400_000;
@@ -19,10 +19,13 @@ const dashboardSchema = z.object({
     fullOrders: z.number(),
     distinctProducts: z.number(),
     byDay: z.array(z.object({ day: z.string(), orders: z.number(), units: z.number(), gross: z.array(money) })),
+    byHour: z.array(z.object({ hour: z.number(), orders: z.number(), gross: z.array(money) })),
+    /** Mesmo trecho do período anterior (base da variação percentual). */
+    previous: z.object({ orders: z.number(), units: z.number(), gross: z.array(money) }),
     topProducts: z.array(z.object({ sku: z.string().nullable(), title: z.string(), variationLabel: z.string().nullable(), units: z.number(), orders: z.number() })),
   }),
   /** Situação ATUAL das etiquetas (não depende do período). */
-  backlog: z.object({ available: z.number(), waiting: z.number(), reserved: z.number(), failed: z.number(), generatedNotPrinted: z.number(), notApplicable: z.number() }),
+  backlog: z.object({ available: z.number(), waiting: z.number(), reserved: z.number(), failed: z.number(), generated: z.number(), generatedNotPrinted: z.number(), notApplicable: z.number() }),
   accounts: z.array(
     z.object({
       id: z.string(),
@@ -61,7 +64,7 @@ export const dashboardRoutes: FastifyPluginAsyncZod = async (app) => {
       const now = Date.now();
       const weekAgo = new Date(now - 7 * DAY);
 
-      const [report, shipmentGroups, notPrinted, accounts, attention, recent, outbox] = await Promise.all([
+      const [report, shipmentGroups, notPrinted, accounts, attention, recent, outbox, previous, byHour] = await Promise.all([
         runReport(() => salesReport(db, q)),
         db.shipment.groupBy({ by: ["labelApplicable", "labelState"], where: { tenantId, ...accountFilter }, _count: true }),
         db.shipment.count({ where: { tenantId, ...accountFilter, labelApplicable: true, labelState: "GENERATED", printStatus: "NOT_CONFIRMED" } }),
@@ -80,6 +83,8 @@ export const dashboardRoutes: FastifyPluginAsyncZod = async (app) => {
         }),
         db.labelBatch.findMany({ where: { tenantId, ...accountFilter }, orderBy: { createdAt: "desc" }, take: 5 }),
         db.outboxMessage.groupBy({ by: ["status"], where: { tenantId, status: { in: ["PENDING", "SENDING", "UNKNOWN", "FAILED"] } }, _count: true }),
+        runReport(() => previousTotals(db, q)),
+        runReport(() => salesByHour(db, q)),
       ]);
 
       const state = (s: string) => shipmentGroups.filter((g) => g.labelApplicable && g.labelState === s).reduce((n, g) => n + g._count, 0);
@@ -98,6 +103,8 @@ export const dashboardRoutes: FastifyPluginAsyncZod = async (app) => {
           fullOrders: report.fullOrders,
           distinctProducts: report.distinctProducts,
           byDay: report.byDay,
+          byHour,
+          previous,
           topProducts: [...report.products]
             .sort((a, b) => b.units - a.units || a.title.localeCompare(b.title, "pt-BR"))
             .slice(0, 5)
@@ -108,6 +115,7 @@ export const dashboardRoutes: FastifyPluginAsyncZod = async (app) => {
           waiting: state("WAITING"),
           reserved: state("RESERVED"),
           failed: state("FAILED"),
+          generated: state("GENERATED"),
           generatedNotPrinted: notPrinted,
           notApplicable: shipmentGroups.filter((g) => !g.labelApplicable).reduce((n, g) => n + g._count, 0),
         },

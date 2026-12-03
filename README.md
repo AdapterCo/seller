@@ -15,7 +15,7 @@ pt-BR, BRL, fuso padrão `America/Sao_Paulo`.
 ## Stack
 
 Node.js 24 LTS · TypeScript · Fastify 5 · Prisma 7 (driver `pg`) · PostgreSQL 18 · Redis 8 + BullMQ 5 ·
-React 19 + Vite 8 · pnpm workspaces · Docker Compose · nginx em contêiner (gateway da VPS) ou Traefik.
+React 19 + Vite 8 + Tailwind 4 + TanStack Query · pnpm workspaces · Docker Compose · nginx em contêiner (gateway da VPS) ou Traefik.
 Decisões e justificativas em [docs/adr](docs/adr).
 
 ```text
@@ -26,6 +26,8 @@ packages/storage arquivos privados               packages/expedition  lotes, PDF
 packages/integrations/whatsapp provedores        packages/notifications  outbox, envios, agendamentos
 infra/          Dockerfile, nginx, scripts          docs/         ADRs, etapas, operação
 ```
+
+Especificações: [instrucao.md](instrucao.md) (regras) e [frontend.md](frontend.md) (interface).
 
 ## Desenvolvimento local
 

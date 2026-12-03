@@ -1,0 +1,138 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter/wght.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Tokens de frontend.md §3. Muted e warning claros foram escurecidos para contraste AA. */
+:root {
+  --sidebar: #101b30;
+  --sidebar-active: #263b60;
+  --primary: #2861e5;
+  --primary-hover: #1d4ed8;
+  --primary-text: #ffffff;
+  --background: #f5f7fb;
+  --surface: #ffffff;
+  --subtle: #f0f3f9;
+  --text: #172033;
+  --muted: #56657c;
+  --border: #e1e6ee;
+  --control: #8592a6;
+  --success: #116b49;
+  --success-bg: #e8f7ef;
+  --warning: #8a5807;
+  --warning-bg: #fff4da;
+  --danger: #b91c1c;
+  --danger-bg: #fdecec;
+  --info: #1d4ed8;
+  --info-bg: #e8effe;
+  color-scheme: light;
+}
+
+.dark {
+  --sidebar: #0b1220;
+  --sidebar-active: #263b60;
+  --primary: #6495ff;
+  --primary-hover: #8cb0ff;
+  --primary-text: #0b1220;
+  --background: #101827;
+  --surface: #172235;
+  --subtle: #1d2a41;
+  --text: #f1f5f9;
+  --muted: #aab6cc;
+  --border: #344258;
+  --control: #7385a3;
+  --success: #4ade80;
+  --success-bg: #123326;
+  --warning: #fbbf24;
+  --warning-bg: #382b10;
+  --danger: #fca5a5;
+  --danger-bg: #3d1b22;
+  --info: #93c5fd;
+  --info-bg: #1a2d50;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-text: var(--primary-text);
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-control: var(--control);
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+}
+
+@layer base {
+  body {
+    margin: 0;
+    background: var(--background);
+    color: var(--text);
+    font: 400 14px/1.5 var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button,
+  select,
+  summary,
+  [type="checkbox"] {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  [type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    accent-color: var(--primary);
+  }
+
+  dialog::backdrop {
+    background: rgb(11 18 32 / 0.55);
+  }
+
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@utility link {
+  color: var(--info);
+  font-weight: 500;
+  text-underline-offset: 3px;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}

@@ -6,13 +6,16 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
   readonly details?: unknown;
+  /** Identificador do servidor para localizar a falha nos registros. */
+  readonly requestId: string | null;
 
-  constructor(status: number, code: string, message: string, details?: unknown) {
+  constructor(status: number, code: string, message: string, details?: unknown, requestId: string | null = null) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.details = details;
+    this.requestId = requestId;
   }
 }
 
@@ -69,9 +72,17 @@ export async function api<T>(method: Method, path: string, opts: RequestOptions 
   }
 
   if (!res.ok) {
-    const err = (data as { error?: { code?: string; message?: string; details?: unknown } } | null)?.error;
+    const err = (data as { error?: { code?: string; message?: string; details?: unknown; requestId?: string } } | null)?.error;
     if (res.status === 401 && !opts.silent401) onUnauthorized?.();
-    throw new ApiError(res.status, err?.code ?? "HTTP_ERROR", err?.message ?? `Erro ${res.status}`, err?.details);
+    const retryAfter = res.status === 429 ? Number(res.headers.get("Retry-After")) : 0;
+    const message = err?.message ?? `Erro ${res.status}`;
+    throw new ApiError(
+      res.status,
+      err?.code ?? "HTTP_ERROR",
+      retryAfter > 0 ? `${message.replace(/\.$/, "")}. Tente de novo em ${retryAfter} s.` : message,
+      err?.details,
+      res.status >= 500 ? (err?.requestId ?? null) : null,
+    );
   }
   return data as T;
 }
@@ -169,32 +180,6 @@ export interface Order {
   shipments: ShipmentSummary[];
 }
 
-export const ORDER_STATUS_LABEL: Record<string, string> = {
-  confirmed: "Confirmado (não pago)",
-  payment_required: "Aguardando pagamento",
-  payment_in_process: "Pagamento em processamento",
-  partially_paid: "Parcialmente pago",
-  paid: "Pago",
-  partially_refunded: "Parcialmente reembolsado",
-  pending_cancel: "Cancelamento pendente",
-  cancelled: "Cancelado",
-  invalid: "Inválido",
-};
-
-export const LABEL_STATE_LABEL: Record<LabelState, string> = {
-  WAITING: "Aguardando",
-  ELIGIBLE: "Etiqueta disponível",
-  RESERVED: "Em lote",
-  GENERATED: "Gerada",
-  FAILED: "Falhou",
-  INVALIDATED: "Invalidada",
-};
-
-/** Formata Decimal recebido como string sem passar por cálculos em float. */
-export function formatMoney(value: string, currency = "BRL"): string {
-  return new Intl.NumberFormat("pt-BR", { style: "currency", currency }).format(Number(value));
-}
-
 export type BatchStatus = "PENDING" | "PROCESSING" | "READY" | "PARTIAL" | "FAILED" | "INVALIDATED";
 
 export interface BatchSummary {
@@ -210,6 +195,7 @@ export interface BatchSummary {
   reprintOfId: string | null;
   reprintReason: string | null;
   createdByName: string | null;
+  origin: "MANUAL" | "SCHEDULED";
   createdAt: string;
   finishedAt: string | null;
 }
@@ -234,17 +220,10 @@ export interface BatchDetail extends BatchSummary {
 export interface ShipmentRow extends ShipmentSummary {
   accountId: string;
   orderExternalIds: string[];
+  units: number;
+  products: { sku: string | null; title: string; variationLabel: string | null; quantity: number }[];
   updatedAt: string;
 }
-
-export const BATCH_STATUS_LABEL: Record<BatchStatus, string> = {
-  PENDING: "Na fila",
-  PROCESSING: "Gerando",
-  READY: "Pronto",
-  PARTIAL: "Parcial",
-  FAILED: "Falhou",
-  INVALIDATED: "Invalidado",
-};
 
 export const FILE_KIND_LABEL: Record<string, string> = {
   LABELS_PDF: "Etiquetas (PDF)",
@@ -299,26 +278,102 @@ export interface DashboardSummary {
     fullOrders: number;
     distinctProducts: number;
     byDay: DaySeries[];
+    byHour: { hour: number; orders: number; gross: Money[] }[];
+    previous: { orders: number; units: number; gross: Money[] };
     topProducts: { sku: string | null; title: string; variationLabel: string | null; units: number; orders: number }[];
   };
-  backlog: { available: number; waiting: number; reserved: number; failed: number; generatedNotPrinted: number; notApplicable: number };
+  backlog: { available: number; waiting: number; reserved: number; failed: number; generated: number; generatedNotPrinted: number; notApplicable: number };
   accounts: { id: string; name: string; status: "ACTIVE" | "RECONNECT_REQUIRED" | "DISCONNECTED"; lastSuccessAt: string | null; lagSeconds: number | null; lastErrorMessage: string | null }[];
   lastSyncAt: string | null;
   batches: { attention: number; recent: { id: string; number: number | null; status: BatchStatus; kind: string; shipmentCount: number; createdAt: string }[] };
   deliveries: { enabled: boolean; pending: number; unknown: number; failed: number };
 }
 
-/** Soma em BRL (ou a única moeda) formatada; múltiplas moedas são listadas separadamente. */
-export function formatMoneyList(list: Money[]): string {
-  if (list.length === 0) return formatMoney("0", "BRL");
-  return list.map((m) => formatMoney(m.amount, m.currency)).join(" + ");
+export interface Page<T> {
+  items: T[];
+  nextCursor: string | null;
 }
 
-/** Data AAAA-MM-DD no fuso informado, deslocada em dias. */
-export function localDay(offsetDays: number, timeZone: string): string {
-  const d = new Date(Date.now() + offsetDays * 86400_000);
-  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+export interface OrderDetail extends Order {
+  accountName: string;
+  batches: { id: string; number: number | null; status: BatchStatus; createdAt: string }[];
 }
 
-/** "2026-11-30" → "30/11". */
-export const shortDay = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
+export interface ShipmentTotals {
+  eligible: number;
+  waiting: number;
+  reserved: number;
+  generated: number;
+  failed: number;
+  invalidated: number;
+  notApplicable: number;
+  printConfirmed: number;
+  batchesToday: number;
+}
+
+export interface Picking {
+  lines: { key: string; sku: string | null; itemId: string; variationId: string | null; title: string; variationLabel: string | null; units: number; orders: string[]; shipments: string[] }[];
+  totalUnits: number;
+  totalShipments: number;
+  totalOrders: number;
+}
+
+export interface Recipient {
+  id: string;
+  name: string;
+  phoneE164: string;
+  status: "PENDING_VERIFICATION" | "VERIFIED" | "DISABLED";
+  canReceiveReports: boolean;
+  canReceiveLabels: boolean;
+  verifiedAt: string | null;
+  consentNote: string | null;
+}
+
+export interface Delivery {
+  id: string;
+  kind: string;
+  status: "PENDING" | "SENDING" | "SENT" | "FAILED" | "UNKNOWN" | "CANCELLED";
+  recipientName: string;
+  recipientPhone: string;
+  batchId: string | null;
+  attempts: number;
+  lastError: string | null;
+  provider: string | null;
+  sentAt: string | null;
+  createdAt: string;
+}
+
+export interface WhatsAppStatus {
+  provider: string;
+  enabled: boolean;
+  detail: string;
+  pending: number;
+  unknown: number;
+  failed: number;
+}
+
+export interface Schedule {
+  id: string;
+  name: string;
+  accountId: string | null;
+  times: string[];
+  weekdays: number[];
+  generateLabels: boolean;
+  sendDocuments: boolean;
+  sendWhenEmpty: boolean;
+  enabled: boolean;
+  activeSince: string | null;
+  recipientIds: string[];
+  nextRunAt: string | null;
+  lastRun: { status: string; occurrenceAt: string; errorMessage: string | null } | null;
+}
+
+export interface ScheduleRun {
+  id: string;
+  occurrenceAt: string;
+  status: string;
+  manual: boolean;
+  batchId: string | null;
+  errorMessage: string | null;
+  messages: number;
+}

@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, setCsrfToken, setUnauthorizedHandler, type Me } from "./api";
 
 interface AuthState {
@@ -21,10 +22,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const setMe = useCallback((value: Me | null) => {
-    setCsrfToken(value?.csrfToken ?? null);
-    setMeState(value);
-  }, []);
+  const queryClient = useQueryClient();
+  const tenantRef = useRef<string | null>(null);
+
+  const setMe = useCallback(
+    (value: Me | null) => {
+      setCsrfToken(value?.csrfToken ?? null);
+      const owner = value ? `${value.user.id}:${value.tenant.id}` : null;
+      // Outra pessoa, outra organização ou saída: nada do cache anterior pode aparecer.
+      if (tenantRef.current !== owner) {
+        tenantRef.current = owner;
+        void queryClient.cancelQueries();
+        queryClient.clear();
+      }
+      setMeState(value);
+    },
+    [queryClient],
+  );
 
   const refresh = useCallback(async () => {
     setLoading(true);

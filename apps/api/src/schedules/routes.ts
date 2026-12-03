@@ -1,13 +1,13 @@
-import { createManualRun, NotificationError, TIME_RE } from "@adapter/notifications";
+import { createManualRun, NotificationError, occurrencesBetween, TIME_RE } from "@adapter/notifications";
 import { AppError, Errors } from "@adapter/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { auditFromRequest } from "../audit/service";
 import { authOf } from "../plugins/auth";
 
-const scheduleBody = z.object({
+const scheduleFields = z.object({
   name: z.string().trim().min(2).max(120),
-  accountId: z.uuid().nullable().default(null),
+  accountId: z.uuid().nullable(),
   times: z
     .array(z.string().regex(TIME_RE, "Horário no formato HH:MM"))
     .min(1)
@@ -18,11 +18,21 @@ const scheduleBody = z.object({
     .min(1)
     .max(7)
     .transform((w) => [...new Set(w)].sort()),
+  generateLabels: z.boolean(),
+  sendDocuments: z.boolean(),
+  sendWhenEmpty: z.boolean(),
+  enabled: z.boolean(),
+  recipientIds: z.array(z.uuid()).max(50),
+});
+
+/** Na criação, o que não for enviado fica desligado. Na alteração, o que não for enviado não muda. */
+const scheduleBody = scheduleFields.extend({
+  accountId: scheduleFields.shape.accountId.default(null),
   generateLabels: z.boolean().default(false),
   sendDocuments: z.boolean().default(false),
   sendWhenEmpty: z.boolean().default(false),
   enabled: z.boolean().default(false),
-  recipientIds: z.array(z.uuid()).max(50).default([]),
+  recipientIds: scheduleFields.shape.recipientIds.default([]),
 });
 
 const scheduleResponse = z.object({
@@ -37,6 +47,8 @@ const scheduleResponse = z.object({
   enabled: z.boolean(),
   activeSince: z.date().nullable(),
   recipientIds: z.array(z.string()),
+  /** Próxima ocorrência; nula se desativado. */
+  nextRunAt: z.date().nullable(),
   lastRun: z.object({ status: z.string(), occurrenceAt: z.date(), errorMessage: z.string().nullable() }).nullable(),
 });
 
@@ -72,9 +84,11 @@ export const scheduleRoutes: FastifyPluginAsyncZod = async (app) => {
   async function present(tenantId: string, id: string) {
     const s = await db.schedule.findFirstOrThrow({
       where: { id, tenantId },
-      include: { recipients: true, runs: { orderBy: { occurrenceAt: "desc" }, take: 1 } },
+      include: { tenant: { select: { timezone: true } }, recipients: true, runs: { orderBy: { occurrenceAt: "desc" }, take: 1 } },
     });
     const last = s.runs[0];
+    const now = new Date();
+    const next = s.enabled ? occurrencesBetween(s, s.tenant.timezone, now, new Date(now.getTime() + 8 * 86_400_000))[0] : undefined;
     return {
       id: s.id,
       name: s.name,
@@ -87,6 +101,7 @@ export const scheduleRoutes: FastifyPluginAsyncZod = async (app) => {
       enabled: s.enabled,
       activeSince: s.activeSince,
       recipientIds: s.recipients.map((r) => r.recipientId),
+      nextRunAt: next ?? null,
       lastRun: last ? { status: last.status, occurrenceAt: last.occurrenceAt, errorMessage: last.errorMessage } : null,
     };
   }
@@ -134,7 +149,7 @@ export const scheduleRoutes: FastifyPluginAsyncZod = async (app) => {
     "/schedules/:scheduleId",
     {
       preHandler: app.requirePermission("schedules:manage"),
-      schema: { tags: ["schedules"], params: idParams, body: scheduleBody.partial(), response: { 200: scheduleResponse } },
+      schema: { tags: ["schedules"], params: idParams, body: scheduleFields.partial(), response: { 200: scheduleResponse } },
     },
     async (req) => {
       const { tenantId } = authOf(req);

@@ -240,6 +240,51 @@ export async function salesReport(db: Db, q: SalesReportQuery): Promise<SalesRep
   };
 }
 
+export interface PeriodTotals {
+  orders: number;
+  units: number;
+  gross: Money[];
+}
+
+/**
+ * Período anterior de mesma duração, cortado no mesmo ponto já decorrido do atual: "hoje até agora"
+ * é comparado com "ontem até a mesma hora", nunca com o dia anterior inteiro.
+ */
+export async function previousTotals(db: Db, q: SalesReportQuery, now = new Date()): Promise<PeriodTotals> {
+  const range = resolvePeriod(q);
+  const elapsed = Math.max(0, Math.min(range.end.getTime(), now.getTime()) - range.start.getTime());
+  const start = new Date(range.start.getTime() - (range.end.getTime() - range.start.getTime()));
+  const where = orderWhere(q, { start, end: new Date(start.getTime() + elapsed) });
+  const rows = await db.$queryRaw<{ currency: string; orders: number; units: number; gross: string }[]>`
+    SELECT o.currency, COUNT(*)::int AS orders, SUM(o.total_amount)::text AS gross,
+      SUM((SELECT COALESCE(SUM(i.quantity), 0) FROM order_items i WHERE i.order_id = o.id))::int AS units
+    FROM orders o WHERE ${where} GROUP BY o.currency`;
+  const out: PeriodTotals = { orders: 0, units: 0, gross: [] };
+  for (const r of rows) {
+    out.orders += r.orders;
+    out.units += r.units;
+    mergeMoney(out.gross, r.currency, r.gross);
+  }
+  return out;
+}
+
+/** Vendas por hora local (período de um único dia); vazio para períodos maiores. */
+export async function salesByHour(db: Db, q: SalesReportQuery): Promise<{ hour: number; orders: number; gross: Money[] }[]> {
+  if (q.from !== q.to) return [];
+  const where = orderWhere(q, resolvePeriod(q));
+  const rows = await db.$queryRaw<{ hour: number; currency: string; orders: number; gross: string }[]>`
+    SELECT EXTRACT(HOUR FROM o.date_created AT TIME ZONE ${q.timezone})::int AS hour, o.currency,
+      COUNT(*)::int AS orders, SUM(o.total_amount)::text AS gross
+    FROM orders o WHERE ${where} GROUP BY 1, 2`;
+  const hours = Array.from({ length: 24 }, (_, hour) => ({ hour, orders: 0, gross: [] as Money[] }));
+  for (const r of rows) {
+    const h = hours[r.hour]!;
+    h.orders += r.orders;
+    mergeMoney(h.gross, r.currency, r.gross);
+  }
+  return hours;
+}
+
 /** Ordenação da especificação: SKU (sem SKU por último), depois nome. */
 function bySkuThenTitle(a: ProductLine, b: ProductLine): number {
   if (a.sku && !b.sku) return -1;

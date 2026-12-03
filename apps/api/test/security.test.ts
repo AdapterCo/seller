@@ -93,6 +93,9 @@ async function seedFull(): Promise<Fixtures> {
   const invite = await ctx.db.invite.create({ data: { tenantId, email: "conv@example.test", role: "VIEWER", tokenHash: randomUUID(), expiresAt: new Date(Date.now() + 86_400_000) } });
   const account = await ctx.db.marketplaceAccount.create({ data: { tenantId, provider: "MERCADOLIVRE", sellerId: `s-${randomUUID()}`, nickname: "Loja" } });
   const shipment = await ctx.db.shipment.create({ data: { tenantId, accountId: account.id, externalId: `${Date.now()}${Math.floor(Math.random() * 1e6)}`, labelState: "ELIGIBLE" } });
+  const order = await ctx.db.order.create({
+    data: { tenantId, accountId: account.id, externalId: randomUUID(), status: "paid", currency: "BRL", totalAmount: "1.00", dateCreated: new Date() },
+  });
   const batch = await ctx.db.labelBatch.create({ data: { tenantId, accountId: account.id, status: "READY", idempotencyKey: randomUUID(), shipmentCount: 1 } });
   const file = await ctx.db.fileArtifact.create({
     data: { tenantId, batchId: batch.id, kind: "PICKING_CSV", storageKey: `picking/2026/12/${randomBytes(16).toString("hex")}`, fileName: "x.csv", mimeType: "text/csv", sha256: "0".repeat(64), bytes: 1 },
@@ -107,6 +110,7 @@ async function seedFull(): Promise<Fixtures> {
       membershipId: member.membershipId,
       inviteId: invite.id,
       accountId: account.id,
+      orderId: order.id,
       batchId: batch.id,
       fileId: file.id,
       recipientId: recipient.id,
@@ -153,13 +157,13 @@ describe("classificação das rotas", () => {
     const missing = all.filter((r) => UNSAFE.has(r.method) && !PUBLIC.has(r.key) && !(r.key in BODIES)).map((r) => r.key);
     expect(missing, "adicione a rota nova em BODIES (security.test.ts)").toEqual([]);
     const params = new Set(all.flatMap((r) => r.params));
-    expect([...params].sort()).toEqual(["accountId", "batchId", "deliveryId", "fileId", "inviteId", "membershipId", "recipientId", "scheduleId"]);
+    expect([...params].sort()).toEqual(["accountId", "batchId", "deliveryId", "fileId", "inviteId", "membershipId", "orderId", "recipientId", "scheduleId"]);
   });
 });
 
 describe("autenticação, CSRF e origem em todas as rotas", () => {
   it("sem sessão: 401 em toda rota não pública", async () => {
-    const placeholder = Object.fromEntries(["accountId", "batchId", "deliveryId", "fileId", "inviteId", "membershipId", "recipientId", "scheduleId"].map((p) => [p, randomUUID()]));
+    const placeholder = Object.fromEntries(["accountId", "batchId", "deliveryId", "fileId", "inviteId", "membershipId", "orderId", "recipientId", "scheduleId"].map((p) => [p, randomUUID()]));
     const failures: string[] = [];
     for (const r of routes().filter((x) => !PUBLIC.has(x.key))) {
       const res = await call(null, r, placeholder);

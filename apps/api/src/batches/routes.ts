@@ -1,6 +1,7 @@
-import { BatchError, confirmPrint, createNormalBatch, createReprintBatch, retryBatch } from "@adapter/expedition";
+import { BatchError, buildPicking, confirmPrint, createNormalBatch, createReprintBatch, retryBatch, type ShipmentSnapshot } from "@adapter/expedition";
 import { AppError, can, Errors } from "@adapter/shared";
 import { batchJobId, JOBS, type GenerateBatchJob } from "@adapter/shared/queues";
+import { isValidDay, localDayRangeUtc, todayIn } from "@adapter/shared/time";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { auditFromRequest } from "../audit/service";
@@ -23,6 +24,8 @@ function mapBatchError(err: unknown): never {
   throw err;
 }
 
+const day = z.string().refine(isValidDay, "Data no formato AAAA-MM-DD");
+
 const idempotencyHeader = z.object({ "idempotency-key": z.string().trim().min(8).max(100).regex(/^[A-Za-z0-9_.:-]+$/) });
 
 const batchSummary = z.object({
@@ -38,6 +41,8 @@ const batchSummary = z.object({
   reprintOfId: z.string().nullable(),
   reprintReason: z.string().nullable(),
   createdByName: z.string().nullable(),
+  /** Criado por agendamento (SCHEDULED) ou por usuário (MANUAL). */
+  origin: z.enum(["MANUAL", "SCHEDULED"]),
   createdAt: z.date(),
   finishedAt: z.date().nullable(),
 });
@@ -86,6 +91,7 @@ export const batchRoutes: FastifyPluginAsyncZod = async (app) => {
         reprintOfId: b.reprintOfId,
         reprintReason: b.reprintReason,
         createdByName: b.createdById ? (names.get(b.createdById) ?? null) : null,
+        origin: b.scheduleRunId ? ("SCHEDULED" as const) : ("MANUAL" as const),
         createdAt: b.createdAt,
         finishedAt: b.finishedAt,
       };
@@ -127,13 +133,24 @@ export const batchRoutes: FastifyPluginAsyncZod = async (app) => {
       preHandler: app.requirePermission("sales:read"),
       schema: {
         tags: ["batches"],
-        querystring: pageQuery.extend({ accountId: z.uuid().optional(), status: z.enum(BATCH_STATUS).optional() }),
+        querystring: pageQuery.extend({ accountId: z.uuid().optional(), status: z.enum(BATCH_STATUS).optional(), from: day.optional(), to: day.optional() }),
         response: { 200: z.object({ items: z.array(batchSummary), nextCursor: z.string().nullable() }) },
       },
     },
     async (req) => {
       const { tenantId } = authOf(req);
-      const where = { ...(req.query.accountId ? { accountId: req.query.accountId } : {}), ...(req.query.status ? { status: req.query.status } : {}) };
+      const { from, to } = req.query;
+      let createdAt: { gte: Date; lt: Date } | undefined;
+      if (from || to) {
+        const { timezone } = await db.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { timezone: true } });
+        try {
+          const range = localDayRangeUtc(from ?? to!, to ?? from!, timezone);
+          createdAt = { gte: range.start, lt: range.end };
+        } catch {
+          throw Errors.badRequest("Período inválido");
+        }
+      }
+      const where = { ...(createdAt ? { createdAt } : {}), ...(req.query.accountId ? { accountId: req.query.accountId } : {}), ...(req.query.status ? { status: req.query.status } : {}) };
       const rows = await summaries(tenantId, where, pageArgs(req.query));
       return toPage(rows, req.query.limit);
     },
@@ -227,6 +244,45 @@ export const batchRoutes: FastifyPluginAsyncZod = async (app) => {
     },
   );
 
+  /** Separação na tela: mesmo snapshot do PDF/CSV (só envios com etiqueta gerada e ainda válidos). */
+  app.get(
+    "/batches/:batchId/picking",
+    {
+      preHandler: app.requirePermission("sales:read"),
+      schema: {
+        tags: ["batches"],
+        params: idParams,
+        response: {
+          200: z.object({
+            lines: z.array(
+              z.object({
+                key: z.string(),
+                sku: z.string().nullable(),
+                itemId: z.string(),
+                variationId: z.string().nullable(),
+                title: z.string(),
+                variationLabel: z.string().nullable(),
+                units: z.number(),
+                orders: z.array(z.string()),
+                shipments: z.array(z.string()),
+              }),
+            ),
+            totalUnits: z.number(),
+            totalShipments: z.number(),
+            totalOrders: z.number(),
+          }),
+        },
+      },
+    },
+    async (req) => {
+      const { tenantId } = authOf(req);
+      const batch = await db.labelBatch.findFirst({ where: { id: req.params.batchId, tenantId }, select: { id: true } });
+      if (!batch) throw Errors.notFound("Lote não encontrado");
+      const items = await db.labelBatchItem.findMany({ where: { batchId: batch.id, tenantId, status: "GENERATED" }, select: { snapshot: true }, orderBy: { position: "asc" } });
+      return buildPicking(items.map((i) => i.snapshot as unknown as ShipmentSnapshot));
+    },
+  );
+
   app.post(
     "/batches/:batchId/retry",
     {
@@ -311,6 +367,8 @@ export const batchRoutes: FastifyPluginAsyncZod = async (app) => {
             invalidated: z.number(),
             notApplicable: z.number(),
             printConfirmed: z.number(),
+            /** Lotes criados hoje (fuso da organização). */
+            batchesToday: z.number(),
           }),
         },
       },
@@ -322,6 +380,9 @@ export const batchRoutes: FastifyPluginAsyncZod = async (app) => {
       }
       const base = { tenantId, ...(req.query.accountId ? { accountId: req.query.accountId } : {}) };
       const groups = await db.shipment.groupBy({ by: ["labelApplicable", "labelState"], where: base, _count: true });
+      const { timezone } = await db.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { timezone: true } });
+      const today = todayIn(timezone);
+      const { start, end } = localDayRangeUtc(today, today, timezone);
       const c = (state: string) => groups.filter((g) => g.labelApplicable && g.labelState === state).reduce((n, g) => n + g._count, 0);
       return {
         eligible: c("ELIGIBLE"),
@@ -331,6 +392,7 @@ export const batchRoutes: FastifyPluginAsyncZod = async (app) => {
         failed: c("FAILED"),
         invalidated: c("INVALIDATED"),
         notApplicable: groups.filter((g) => !g.labelApplicable).reduce((n, g) => n + g._count, 0),
+        batchesToday: await db.labelBatch.count({ where: { ...base, createdAt: { gte: start, lt: end } } }),
         printConfirmed: await db.shipment.count({ where: { ...base, labelState: "GENERATED", printStatus: "CONFIRMED" } }),
       };
     },

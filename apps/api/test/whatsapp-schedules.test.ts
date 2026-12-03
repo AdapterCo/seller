@@ -76,7 +76,7 @@ describe("agendamentos", () => {
     const created = await owner.request({
       method: "POST",
       url: "/api/v1/schedules",
-      payload: { name: "Manhã", times: ["18:00", "08:00", "08:00"], weekdays: [5, 1, 3] },
+      payload: { name: "Manhã", times: ["18:00", "08:00", "08:00"], weekdays: [5, 1, 3], generateLabels: true, sendWhenEmpty: true },
     });
     expect(created.statusCode).toBe(201);
     const s = created.json();
@@ -85,6 +85,9 @@ describe("agendamentos", () => {
     const enabled = (await owner.request({ method: "PATCH", url: `/api/v1/schedules/${s.id}`, payload: { enabled: true } })).json();
     expect(enabled.enabled).toBe(true);
     expect(enabled.activeSince).toBeTruthy();
+    // Ativar não pode apagar a configuração.
+    const { enabled: _e, activeSince: _a, nextRunAt: _n, ...config } = s;
+    expect(enabled).toMatchObject(config);
 
     const run = await owner.request({ method: "POST", url: `/api/v1/schedules/${s.id}/run` });
     expect(run.statusCode).toBe(202);

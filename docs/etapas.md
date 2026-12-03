@@ -117,6 +117,20 @@ testes e build passando.
 - **Bug corrigido**: a regra `storage/` do `.gitignore` excluía `packages/storage` do Git; clones dos
   commits até `47bac96` não compilam.
 
+## Interface nova (frontend.md) — entregue
+
+- Todas as telas refeitas e ligadas à API: visão geral, pedidos e detalhe, expedição, lotes e detalhe,
+  separação, relatórios, WhatsApp, agendamentos, integrações, configurações, usuários, auditoria e
+  acesso. Decisões em [ADR 0004](adr/0004-interface-web.md).
+- API: filtros e buscas de pedidos, envios e lotes, totais da fila, detalhe do pedido, vendas por hora,
+  comparação com o período anterior e próxima execução dos agendamentos.
+- **Bugs corrigidos**: ativar um agendamento apagava destinatários e opções (os padrões do zod eram
+  reaplicados no PATCH); trocar de página deixava a tela branca em navegadores novos (`scrollTo`
+  devolve Promise; regressão da interface nova, pega antes da publicação).
+- E2E de navegador (`pnpm --filter @adapter/web build && pnpm --filter @adapter/web e2e`): build de
+  produção com a CSP do nginx e **API simulada**. Verifica 14 telas em 360–1920 px, claro e escuro, sem rolagem
+  lateral nem erro no console, e o fluxo login → seleção → lote. Roda no CI.
+
 ## Pendências reais e limitações conhecidas
 
 - **WhatsApp não homologado**: falta o teste real do Baileys com chip separado (ver whatsapp-agendamentos.md).
@@ -140,7 +154,7 @@ testes e build passando.
 
 - Relatório e exportação são síncronos (até 366 dias / 200 mil linhas); volumes maiores exigiriam
   exportação em fila. Taxas e valor líquido não são exibidos (sem dado oficial importado).
-- O E2E automatizado roda pela API (mesmos serviços do worker); a interface foi validada manualmente
-  no navegador. Não há E2E de navegador automatizado (Playwright) no CI.
+- O E2E de navegador usa API simulada; o fluxo com banco e filas reais é testado pela API e no job
+  `stack`. Não há teste de navegador contra a pilha completa.
 - Banco de desenvolvimento local criado antes da correção de fuso tem registros antigos deslocados
   em 3 h (dados fictícios); recriar `.data/postgres` se incomodar.

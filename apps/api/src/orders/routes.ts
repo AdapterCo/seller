@@ -48,6 +48,47 @@ const orderResponse = z.object({
   shipments: z.array(shipmentSummary),
 });
 
+const orderInclude = {
+  items: { orderBy: { lineKey: "asc" } },
+  shipments: { include: { shipment: true } },
+} satisfies Prisma.OrderInclude;
+
+function presentOrder(o: Prisma.OrderGetPayload<{ include: typeof orderInclude }>): z.input<typeof orderResponse> {
+  return {
+    id: o.id,
+    accountId: o.accountId,
+    externalId: o.externalId,
+    packId: o.packId,
+    status: o.status,
+    paymentStatus: o.paymentStatus,
+    currency: o.currency,
+    totalAmount: o.totalAmount.toFixed(2),
+    dateCreated: o.dateCreated,
+    dateUpdated: o.dateUpdated,
+    cancelledAt: o.cancelledAt,
+    items: o.items.map((i) => ({
+      itemId: i.itemId,
+      variationId: i.variationId,
+      sku: i.sku,
+      title: i.title,
+      variationLabel: i.variationLabel,
+      quantity: i.quantity,
+      unitPrice: i.unitPrice.toFixed(2),
+    })),
+    shipments: o.shipments.map(({ shipment: s }) => ({
+      id: s.id,
+      externalId: s.externalId,
+      status: s.status,
+      substatus: s.substatus,
+      logisticType: s.logisticType,
+      labelApplicable: s.labelApplicable,
+      labelState: s.labelState,
+      labelReason: s.labelReason,
+      printStatus: s.printStatus,
+    })),
+  };
+}
+
 /** Escapa curingas de LIKE (busca textual literal). */
 const likeSafe = (s: string) => s.replace(/[\\%_]/g, (m) => `\\${m}`);
 
@@ -72,6 +113,8 @@ export const orderRoutes: FastifyPluginAsyncZod = async (app) => {
           from: day.optional(),
           to: day.optional(),
           status: z.string().max(32).optional(),
+          /** full = estoque no Mercado Livre (sem etiqueta do vendedor). */
+          logistic: z.enum(["full", "seller"]).optional(),
           q: z.string().trim().min(1).max(80).optional(),
         }),
         response: { 200: z.object({ items: z.array(orderResponse), nextCursor: z.string().nullable() }) },
@@ -79,7 +122,7 @@ export const orderRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (req) => {
       const { tenantId } = authOf(req);
-      const { accountId, from, to, status, q } = req.query;
+      const { accountId, from, to, status, q, logistic } = req.query;
       await assertAccount(tenantId, accountId);
       const tenant = await db.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { timezone: true } });
 
@@ -93,6 +136,8 @@ export const orderRoutes: FastifyPluginAsyncZod = async (app) => {
           throw Errors.badRequest("Período inválido");
         }
       }
+      const isFull = { shipment: { logisticType: "fulfillment" } };
+      if (logistic) where.shipments = logistic === "full" ? { some: isFull } : { none: isFull };
       if (q) {
         const term = likeSafe(q);
         where.OR = [
@@ -105,50 +150,41 @@ export const orderRoutes: FastifyPluginAsyncZod = async (app) => {
 
       const rows = await db.order.findMany({
         where,
-        include: {
-          items: { orderBy: { lineKey: "asc" } },
-          shipments: { include: { shipment: true } },
-        },
+        include: orderInclude,
         orderBy: [{ dateCreated: "desc" }, { id: "desc" }],
         ...pageArgs(req.query),
       });
       const page = toPage(rows, req.query.limit);
       return {
         nextCursor: page.nextCursor,
-        items: page.items.map((o) => ({
-          id: o.id,
-          accountId: o.accountId,
-          externalId: o.externalId,
-          packId: o.packId,
-          status: o.status,
-          paymentStatus: o.paymentStatus,
-          currency: o.currency,
-          totalAmount: o.totalAmount.toFixed(2),
-          dateCreated: o.dateCreated,
-          dateUpdated: o.dateUpdated,
-          cancelledAt: o.cancelledAt,
-          items: o.items.map((i) => ({
-            itemId: i.itemId,
-            variationId: i.variationId,
-            sku: i.sku,
-            title: i.title,
-            variationLabel: i.variationLabel,
-            quantity: i.quantity,
-            unitPrice: i.unitPrice.toFixed(2),
-          })),
-          shipments: o.shipments.map(({ shipment: s }) => ({
-            id: s.id,
-            externalId: s.externalId,
-            status: s.status,
-            substatus: s.substatus,
-            logisticType: s.logisticType,
-            labelApplicable: s.labelApplicable,
-            labelState: s.labelState,
-            labelReason: s.labelReason,
-            printStatus: s.printStatus,
-          })),
-        })),
+        items: page.items.map(presentOrder),
       };
+    },
+  );
+
+  app.get(
+    "/orders/:orderId",
+    {
+      preHandler: app.requirePermission("sales:read"),
+      schema: {
+        tags: ["sales"],
+        params: z.object({ orderId: z.uuid() }),
+        response: { 200: orderResponse.extend({ accountName: z.string(), batches: z.array(z.object({ id: z.string(), number: z.number().nullable(), status: z.string(), createdAt: z.date() })) }) },
+      },
+    },
+    async (req) => {
+      const { tenantId } = authOf(req);
+      const order = await db.order.findFirst({ where: { id: req.params.orderId, tenantId }, include: orderInclude });
+      if (!order) throw Errors.notFound("Pedido não encontrado");
+      const [account, batches] = await Promise.all([
+        db.marketplaceAccount.findFirstOrThrow({ where: { id: order.accountId, tenantId }, select: { nickname: true, sellerId: true } }),
+        db.labelBatch.findMany({
+          where: { tenantId, items: { some: { shipmentId: { in: order.shipments.map((s) => s.shipmentId) } } } },
+          select: { id: true, number: true, status: true, createdAt: true },
+          orderBy: { createdAt: "desc" },
+        }),
+      ]);
+      return { ...presentOrder(order), accountName: account.nickname ?? account.sellerId, batches };
     },
   );
 
@@ -160,12 +196,25 @@ export const orderRoutes: FastifyPluginAsyncZod = async (app) => {
         tags: ["sales"],
         querystring: pageQuery.extend({
           accountId: z.uuid().optional(),
-          labelState: z.enum(LABEL_STATES).optional(),
+          /** Um ou mais estados separados por vírgula. */
+          labelState: z
+            .string()
+            .transform((v) => v.split(","))
+            .pipe(z.array(z.enum(LABEL_STATES)).min(1))
+            .optional(),
+          q: z.string().trim().min(1).max(80).optional(),
           applicable: z.enum(["true", "false"]).optional(),
         }),
         response: {
           200: z.object({
-            items: z.array(shipmentSummary.extend({ accountId: z.string(), orderExternalIds: z.array(z.string()), updatedAt: z.date() })),
+            items: z.array(shipmentSummary.extend({
+                accountId: z.string(),
+                orderExternalIds: z.array(z.string()),
+                units: z.number(),
+                products: z.array(z.object({ sku: z.string().nullable(), title: z.string(), variationLabel: z.string().nullable(), quantity: z.number() })),
+                updatedAt: z.date(),
+              }),
+            ),
             nextCursor: z.string().nullable(),
           }),
         },
@@ -173,16 +222,25 @@ export const orderRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (req) => {
       const { tenantId } = authOf(req);
-      const { accountId, labelState, applicable } = req.query;
+      const { accountId, labelState, applicable, q } = req.query;
       await assertAccount(tenantId, accountId);
       const rows = await db.shipment.findMany({
         where: {
           tenantId,
           ...(accountId ? { accountId } : {}),
-          ...(labelState ? { labelState } : {}),
+          ...(labelState ? { labelState: { in: labelState } } : {}),
           ...(applicable ? { labelApplicable: applicable === "true" } : {}),
+          ...(q
+            ? {
+                OR: [
+                  { externalId: q },
+                  { orders: { some: { order: { externalId: q } } } },
+                  { orders: { some: { order: { items: { some: { OR: [{ sku: { contains: likeSafe(q), mode: "insensitive" } }, { title: { contains: likeSafe(q), mode: "insensitive" } }] } } } } } },
+                ],
+              }
+            : {}),
         },
-        include: { orders: { include: { order: { select: { externalId: true } } } } },
+        include: { orders: { include: { order: { select: { externalId: true, items: { orderBy: { lineKey: "asc" } } } } } } },
         orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
         ...pageArgs(req.query),
       });
@@ -190,6 +248,8 @@ export const orderRoutes: FastifyPluginAsyncZod = async (app) => {
       return {
         nextCursor: page.nextCursor,
         items: page.items.map((s) => ({
+          units: s.orders.reduce((n, o) => n + o.order.items.reduce((m, i) => m + i.quantity, 0), 0),
+          products: s.orders.flatMap((o) => o.order.items.map((i) => ({ sku: i.sku, title: i.title, variationLabel: i.variationLabel, quantity: i.quantity }))),
           id: s.id,
           accountId: s.accountId,
           externalId: s.externalId,

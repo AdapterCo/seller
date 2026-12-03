@@ -487,6 +487,16 @@
                   "key": "status",
                   "value": "",
                   "disabled": true
+                },
+                {
+                  "key": "from",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "disabled": true
                 }
               ]
             }
@@ -507,6 +517,32 @@
                 "v1",
                 "batches",
                 ":batchId"
+              ],
+              "variable": [
+                {
+                  "key": "batchId",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /batches/{batchId}/picking",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/batches/:batchId/picking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "batches",
+                ":batchId",
+                "picking"
               ],
               "variable": [
                 {
@@ -956,9 +992,39 @@
                   "disabled": true
                 },
                 {
+                  "key": "logistic",
+                  "value": "",
+                  "disabled": true
+                },
+                {
                   "key": "q",
                   "value": "",
                   "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /orders/{orderId}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/:orderId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                ":orderId"
+              ],
+              "variable": [
+                {
+                  "key": "orderId",
+                  "value": ""
                 }
               ]
             }
@@ -997,6 +1063,11 @@
                 },
                 {
                   "key": "labelState",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "q",
                   "value": "",
                   "disabled": true
                 },
