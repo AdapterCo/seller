@@ -1,6 +1,6 @@
 import { cn } from "./lib/utils";
 
-/** Nome configurável em build (VITE_APP_NAME). "Adapter Seller" é provisório. */
+/** Nome do produto: "Adapter Seller" (decidido em 11/12/2026). Ainda configurável em build (VITE_APP_NAME). */
 export const APP_NAME = import.meta.env.VITE_APP_NAME?.trim() || "Adapter Seller";
 
 /** Símbolo provisório: caixa vista de cima com a fita. Troque aqui pela marca definitiva. */
