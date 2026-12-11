@@ -68,9 +68,9 @@ for (const width of [360, 1440])
       const { problems } = await setup(page, false);
       const legal = { companyName: "Empresa de Teste Ltda", document: "00.000.000/0000-00", contactEmail: "privacidade@exemplo.test" };
       await page.route("**/api/v1/public/info", (route) => route.fulfill({ json: { signupEnabled: true, termsVersion: "2026-12-11", legal } }));
-      for (const path of ["/login", "/cadastro", "/termos", "/privacidade"]) {
+      for (const path of ["/apresentacao", "/login", "/cadastro", "/termos", "/privacidade"]) {
         await page.goto(path);
-        await expect(page.locator("main h1").first(), path).toBeVisible();
+        await expect(page.locator("h1").first(), path).toBeVisible();
         await page.waitForLoadState("networkidle");
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
         expect.soft(overflow, `rolagem horizontal em ${path}`).toBe(false);

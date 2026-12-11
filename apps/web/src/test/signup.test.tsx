@@ -57,6 +57,17 @@ it("cadastro fechado: explica e não mostra o formulário", async () => {
   expect(screen.queryByLabelText(/^Nome da empresa/)).toBeNull();
 });
 
+it("apresentação é pública e só oferece cadastro quando está aberto", async () => {
+  server.use(info(false));
+  const first = open("/apresentacao");
+  expect(await screen.findByRole("heading", { level: 1, name: /Do pedido à etiqueta impressa/ })).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Criar conta da empresa" })).toBeNull();
+  first.unmount();
+  server.use(info(true));
+  open("/apresentacao");
+  expect(await screen.findByRole("link", { name: "Criar conta da empresa" })).toHaveAttribute("href", "/cadastro");
+});
+
 it("login mostra Criar conta só com o cadastro aberto", async () => {
   server.use(info(true));
   open("/login");

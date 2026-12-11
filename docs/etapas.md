@@ -149,6 +149,9 @@ testes e build passando.
 - `GET /public/info`: cadastro aberto, versão dos termos e empresa responsável (`LEGAL_*` no `.env`).
 - Telas `/cadastro`, `/termos`, `/privacidade`; links no rodapé das telas de entrada e "Criar conta" no login.
 - Migração aditiva `20261206000000_terms_acceptance` (`users.terms_version`, `users.terms_accepted_at`).
+- Página de apresentação pública em `/apresentacao` (link de demonstração do DevCenter), com capturas das telas
+  reais com dados de exemplo (`apps/web/public/apresentacao/`). Para refazê-las, rode as telas com a API simulada
+  de `e2e/mock-api.ts` em 1280×800 (celular: 390×844).
 - Pendente: revisão dos textos por advogado; confirmação de e-mail (não há envio de e-mail); planos e cobrança.
 
 ## Pendências reais e limitações conhecidas

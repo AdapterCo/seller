@@ -14,6 +14,7 @@ const MyAccount = lazy(() => import("../features/auth/MyAccount"));
 const Signup = lazy(() => import("../features/auth/Signup"));
 const Terms = lazy(() => import("../features/legal/Terms"));
 const Privacy = lazy(() => import("../features/legal/Privacy"));
+const Landing = lazy(() => import("../features/landing/Landing"));
 const Dashboard = lazy(() => import("../features/dashboard/Dashboard"));
 const Orders = lazy(() => import("../features/orders/Orders"));
 const OrderPage = lazy(() => import("../features/orders/OrderDetail"));
@@ -91,6 +92,7 @@ export function App() {
         <Route path="/cadastro" element={<Signup />} />
         <Route path="/termos" element={<Terms />} />
         <Route path="/privacidade" element={<Privacy />} />
+        <Route path="/apresentacao" element={<Landing />} />
         <Route element={<Protected />}>
           <Route path="/conta" element={<MyAccount />} />
           <Route element={<Guard permission="sales:read" />}>
