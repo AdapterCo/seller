@@ -8,7 +8,8 @@ import { usePublicInfo, versionDate, type PublicInfo } from "./info";
 export function LegalPage({ title, children }: { title: string; children: (info: PublicInfo) => ReactNode }) {
   const info = usePublicInfo();
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-8 sm:py-12">
+    <main className="min-h-dvh bg-background px-4 py-8 text-text sm:py-12">
+      <div className="mx-auto w-full max-w-3xl">
       <Link to="/login" className="mb-8 inline-flex items-center gap-2.5">
         <BrandMark className="size-8" />
         <Wordmark className="text-xl" onSurface />
@@ -34,6 +35,7 @@ export function LegalPage({ title, children }: { title: string; children: (info:
           Política de privacidade
         </Link>
       </nav>
+      </div>
     </main>
   );
 }

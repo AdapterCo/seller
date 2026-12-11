@@ -77,6 +77,11 @@
 }
 
 @layer base {
+  /* Fundo também no html: alguns navegadores e extensões pintam o canvas por baixo do body. */
+  html {
+    background: var(--background);
+  }
+
   body {
     margin: 0;
     background: var(--background);
