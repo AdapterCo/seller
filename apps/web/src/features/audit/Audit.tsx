@@ -17,6 +17,7 @@ const ACTION_LABEL: Record<string, string> = {
   "auth.password_reset_link": "Link de nova senha criado",
   "auth.switch_tenant": "Troca de organização",
   "tenant.update": "Organização alterada",
+  "tenant.signup": "Empresa cadastrada pela tela",
   "member.role_change": "Papel alterado",
   "member.remove": "Membro removido",
   "invite.create": "Convite criado",

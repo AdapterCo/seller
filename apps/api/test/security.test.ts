@@ -40,6 +40,8 @@ const PUBLIC = new Set([
   "POST /auth/password-reset",
   "POST /invites/preview",
   "POST /invites/accept",
+  "GET /public/info",
+  "POST /signup",
   "GET /oauth/mercadolivre/callback",
 ]);
 

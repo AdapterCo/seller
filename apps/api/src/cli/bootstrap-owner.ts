@@ -14,6 +14,7 @@ import { createPrisma } from "@adapter/db";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { hashPassword, passwordPolicyError } from "../lib/password";
+import { slugify } from "../lib/slug";
 
 const argsSchema = z.object({
   email: z.email().max(254),
@@ -25,18 +26,6 @@ const argsSchema = z.object({
     .max(60)
     .optional(),
 });
-
-function slugify(value: string): string {
-  return (
-    value
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 60) || "organizacao"
-  );
-}
 
 async function readHidden(prompt: string): Promise<string> {
   const stdin = process.stdin;

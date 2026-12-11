@@ -117,6 +117,11 @@ services:
       # Saltos confiáveis até a api: proxy da VPS → adapter-seller-web.
       TRUST_PROXY: ${TRUST_PROXY:-2}
       SESSION_SECRET: ${SESSION_SECRET:?defina SESSION_SECRET}
+      # Cadastro de empresas pela tela: só abre com os dados da empresa responsável preenchidos.
+      SIGNUP_ENABLED: ${SIGNUP_ENABLED:-false}
+      LEGAL_COMPANY_NAME: ${LEGAL_COMPANY_NAME:-}
+      LEGAL_COMPANY_DOCUMENT: ${LEGAL_COMPANY_DOCUMENT:-}
+      LEGAL_CONTACT_EMAIL: ${LEGAL_CONTACT_EMAIL:-}
     volumes:
       - storage:/var/lib/adapter-seller/storage
     depends_on:

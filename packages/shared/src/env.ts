@@ -94,9 +94,22 @@ export const apiEnvSchema = baseSchema
     TOKEN_ENCRYPTION_KEY: tokenKey,
     INVITE_TTL_HOURS: z.coerce.number().int().min(1).max(24 * 14).default(72),
     LOGIN_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(10),
+    /** Cadastro de novas empresas pela tela (/cadastro). Desligado até ser autorizado. */
+    SIGNUP_ENABLED: bool.default(false),
+    SIGNUP_RATE_LIMIT_PER_HOUR: z.coerce.number().int().min(1).default(5),
+    /** Empresa responsável, exibida nos termos e na política de privacidade. */
+    LEGAL_COMPANY_NAME: z.string().trim().min(2).max(200).optional(),
+    LEGAL_COMPANY_DOCUMENT: z.string().trim().min(11).max(40).optional(),
+    LEGAL_CONTACT_EMAIL: z.email().max(254).optional(),
   })
   .superRefine((env, ctx) => {
     checkMl(env, ctx);
+    if (env.SIGNUP_ENABLED && !(env.LEGAL_COMPANY_NAME && env.LEGAL_COMPANY_DOCUMENT && env.LEGAL_CONTACT_EMAIL))
+      ctx.addIssue({
+        code: "custom",
+        path: ["SIGNUP_ENABLED"],
+        message: "exige LEGAL_COMPANY_NAME, LEGAL_COMPANY_DOCUMENT e LEGAL_CONTACT_EMAIL (aparecem nos termos)",
+      });
     if (env.ML_REDIRECT_URI) {
       const expected = `${new URL(env.APP_URL).origin}/api/v1/oauth/mercadolivre/callback`;
       if (env.ML_REDIRECT_URI !== expected)

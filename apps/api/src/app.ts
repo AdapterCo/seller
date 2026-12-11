@@ -32,6 +32,7 @@ import type { FetchLike } from "@adapter/mercadolivre";
 import authPlugin from "./plugins/auth";
 import { registerErrorHandling } from "./plugins/errors";
 import { inviteRoutes } from "./tenants/invites";
+import { signupRoutes } from "./tenants/signup";
 import { tenantRoutes } from "./tenants/routes";
 
 export interface AppDeps {
@@ -147,6 +148,7 @@ export async function buildApp({ config, db, redis = null, logger, logStream, sy
       await api.register(authRoutes);
       await api.register(tenantRoutes);
       await api.register(inviteRoutes);
+      await api.register(signupRoutes);
       await api.register(auditRoutes);
       await api.register(marketplaceRoutes);
       await api.register(orderRoutes);

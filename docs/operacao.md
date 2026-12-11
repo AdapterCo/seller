@@ -76,6 +76,23 @@ docker compose run --rm api node dist/cli/password-reset-link.js --email voce@em
 
 Quem lembra a senha usa **Minha conta** no menu do usuário.
 
+## Cadastro de empresas e páginas legais
+
+`/termos` e `/privacidade` são públicas. A empresa responsável aparece nelas a partir do `.env`:
+
+```bash
+LEGAL_COMPANY_NAME=Razão social
+LEGAL_COMPANY_DOCUMENT=CNPJ
+LEGAL_CONTACT_EMAIL=contato para privacidade
+```
+
+Para abrir o cadastro de novas empresas em `/cadastro`, acrescente `SIGNUP_ENABLED=true`. A API não sobe com o
+cadastro aberto sem os três dados acima. Cada cadastro cria uma organização separada, com a pessoa como
+administradora, e grava a versão dos termos aceita (`users.terms_version`). Limite: 5 cadastros por hora
+por IP (`SIGNUP_RATE_LIMIT_PER_HOUR`). Depois de mudar o `.env`: `docker compose up -d`.
+
+Ao alterar o texto dos termos ou da política, mude `TERMS_VERSION` em `packages/shared/src/legal.ts`.
+
 ## Backup
 
 `infra/scripts/backup.sh` gera banco + arquivos privados cifrados (gpg), manifesto e checksums.

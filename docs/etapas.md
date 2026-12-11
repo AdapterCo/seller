@@ -142,6 +142,15 @@ testes e build passando.
   API, banco e telas reais, mas sem Redis (filas acionadas por comando) e com servidor de desenvolvimento.
   O timer de backup e a versão Docker deste teste só rodam no GitHub Actions.
 
+## Cadastro de empresas, termos e privacidade — entregue
+
+- `POST /signup` (público, desligado por padrão, 5 por hora por IP): cria organização + OWNER, já conectado,
+  e grava a versão dos termos aceita. E-mail já cadastrado é recusado (para outra empresa, convite).
+- `GET /public/info`: cadastro aberto, versão dos termos e empresa responsável (`LEGAL_*` no `.env`).
+- Telas `/cadastro`, `/termos`, `/privacidade`; links no rodapé das telas de entrada e "Criar conta" no login.
+- Migração aditiva `20261206000000_terms_acceptance` (`users.terms_version`, `users.terms_accepted_at`).
+- Pendente: revisão dos textos por advogado; confirmação de e-mail (não há envio de e-mail); planos e cobrança.
+
 ## Pendências reais e limitações conhecidas
 
 - **WhatsApp não homologado**: em 2026-12-03 o usuário confirmou

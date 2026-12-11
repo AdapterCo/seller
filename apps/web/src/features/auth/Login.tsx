@@ -2,12 +2,13 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Navigate, useLocation } from "react-router";
+import { Link, Navigate, useLocation } from "react-router";
 import { z } from "zod";
 import { ErrorState } from "../../components/shared";
 import { Button } from "../../components/ui/button";
 import { Field } from "../../components/ui/form";
 import { useAuth } from "../../services/auth";
+import { usePublicInfo } from "../legal/info";
 import { AuthPage } from "./AuthPage";
 
 const schema = z.object({ email: z.email("Informe um e-mail válido."), password: z.string().min(1, "Informe a senha.") });
@@ -15,6 +16,7 @@ const schema = z.object({ email: z.email("Informe um e-mail válido."), password
 export default function Login() {
   const { me, login } = useAuth();
   const location = useLocation();
+  const info = usePublicInfo();
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const { register, handleSubmit, resetField, formState } = useForm({ resolver: zodResolver(schema), defaultValues: { email: "", password: "" } });
@@ -49,7 +51,15 @@ export default function Login() {
         <Button type="submit" loading={formState.isSubmitting}>
           Entrar
         </Button>
-        <p className="text-xs text-muted">O acesso é por convite. Se esqueceu a senha, peça um link de nova senha ao administrador.</p>
+        <p className="text-xs text-muted">Se esqueceu a senha, peça um link de nova senha ao administrador.</p>
+        {info.data?.signupEnabled ? (
+          <p className="text-center text-sm text-muted">
+            Sua empresa ainda não usa o sistema?{" "}
+            <Link to="/cadastro" className="text-primary underline">
+              Criar conta
+            </Link>
+          </p>
+        ) : null}
       </form>
     </AuthPage>
   );

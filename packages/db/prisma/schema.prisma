@@ -176,6 +176,9 @@ model User {
   failedLoginCount Int        @default(0) @map("failed_login_count")
   lockedUntil      DateTime?  @map("locked_until") @db.Timestamptz(3)
   lastLoginAt      DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  /// Versão dos termos aceita no cadastro pela tela (null: criado por convite ou pelo servidor).
+  termsVersion     String?    @map("terms_version")
+  termsAcceptedAt  DateTime?  @map("terms_accepted_at") @db.Timestamptz(3)
   createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 

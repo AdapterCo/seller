@@ -24,7 +24,7 @@ async function setup(page: Page, signedIn = true) {
     const req = route.request();
     const path = new URL(req.url()).pathname.replace("/api/v1", "");
     if (path === "/auth/login") state.signedIn = true;
-    if (!state.signedIn) return route.fulfill({ status: 401, json: { error: { code: "UNAUTHENTICATED", message: "Sem sessão" } } });
+    if (!state.signedIn && !path.startsWith("/public/")) return route.fulfill({ status: 401, json: { error: { code: "UNAUTHENTICATED", message: "Sem sessão" } } });
     if (req.method() === "POST" && path !== "/auth/login") posts.push({ path, body: req.postDataJSON(), key: req.headers()["idempotency-key"] });
     if (req.method() === "POST" && path === "/batches") return route.fulfill({ status: 202, json: { batchId: "b1", created: true, queued: true } });
     const body = path === "/auth/login" ? responses["/auth/me"] : responses[path];
@@ -57,6 +57,28 @@ for (const width of [360, 390, 768, 1024, 1440, 1920])
         await expect(page.locator("main [role=alert]").filter({ hasText: "Tentar novamente" }), path).toHaveCount(0);
         if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/${width}-${colorScheme}${path.replaceAll("/", "_")}.png`, fullPage: true });
       }
+      expect(problems).toEqual([]);
+    });
+
+for (const width of [360, 1440])
+  for (const colorScheme of ["light", "dark"] as const)
+    test(`páginas públicas em ${width}px, tema ${colorScheme}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme });
+      const { problems } = await setup(page, false);
+      const legal = { companyName: "Empresa de Teste Ltda", document: "00.000.000/0000-00", contactEmail: "privacidade@exemplo.test" };
+      await page.route("**/api/v1/public/info", (route) => route.fulfill({ json: { signupEnabled: true, termsVersion: "2026-12-11", legal } }));
+      for (const path of ["/login", "/cadastro", "/termos", "/privacidade"]) {
+        await page.goto(path);
+        await expect(page.locator("main h1").first(), path).toBeVisible();
+        await page.waitForLoadState("networkidle");
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+        expect.soft(overflow, `rolagem horizontal em ${path}`).toBe(false);
+        if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/publico-${width}-${colorScheme}${path.replaceAll("/", "_")}.png`, fullPage: true });
+      }
+      await page.goto("/login");
+      await page.getByRole("link", { name: "Criar conta" }).click();
+      await expect(page.getByRole("heading", { name: "Criar conta da empresa" })).toBeVisible();
       expect(problems).toEqual([]);
     });
 
