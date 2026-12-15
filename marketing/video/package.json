@@ -1,0 +1,21 @@
+{
+  "name": "adapter-seller-video",
+  "private": true,
+  "description": "Vídeo de apresentação do Adapter Seller (Remotion). Fora do workspace pnpm; use npm aqui.",
+  "scripts": {
+    "assets": "node scripts/copy-assets.mjs",
+    "studio": "npm run assets && remotion studio src/index.ts",
+    "render": "npm run assets && remotion render src/index.ts Apresentacao ../../docs/marca/adapter-seller-apresentacao.mp4 --crf=28 --browser-executable=\"C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe\""
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.550",
+    "@remotion/transitions": "4.0.550",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.550"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.2",
+    "typescript": "5.9.3"
+  }
+}
