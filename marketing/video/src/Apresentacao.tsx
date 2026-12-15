@@ -24,12 +24,30 @@ function useEnter(delay = 0) {
   return { opacity: p, transform: `translateY(${(1 - p) * 40}px)` };
 }
 
+/** Formato 9:16 (Reels, TikTok, Status). */
+function useVertical() {
+  const { width, height } = useVideoConfig();
+  return height > width;
+}
+
 function Rise({ delay = 0, children, style }: { delay?: number; children: ReactNode; style?: CSSProperties }) {
   return <div style={{ ...useEnter(delay), ...style }}>{children}</div>;
 }
 
 function Stage({ children, style }: { children: ReactNode; style?: CSSProperties }) {
-  return <AbsoluteFill style={{ ...font, background: C.bg, padding: "0 160px", justifyContent: "center", ...style }}>{children}</AbsoluteFill>;
+  const v = useVertical();
+  return <AbsoluteFill style={{ ...font, background: C.bg, padding: v ? "0 80px" : "0 160px", justifyContent: "center", ...style }}>{children}</AbsoluteFill>;
+}
+
+/** Símbolo e nome lado a lado; no vertical, um sobre o outro. */
+function Brand({ logo, word }: { logo: number; word: number }) {
+  const v = useVertical();
+  return (
+    <Rise style={{ display: "flex", flexDirection: v ? "column" : "row", alignItems: "center", gap: 28 }}>
+      <Logo size={logo} />
+      <Wordmark size={v ? word * 0.95 : word} />
+    </Rise>
+  );
 }
 
 function Logo({ size = 96 }: { size?: number }) {
@@ -66,7 +84,7 @@ function Pain({ text, delay }: { text: string; delay: number }) {
   return (
     <Rise delay={delay} style={{ display: "flex", alignItems: "center", gap: 32, padding: "26px 0", borderTop: `2px solid ${C.line}` }}>
       <span style={{ flex: "none", width: 56, height: 56, borderRadius: 28, border: `4px solid ${C.pain}`, color: C.pain, display: "grid", placeItems: "center", fontSize: 34, fontWeight: 800 }}>✕</span>
-      <span style={{ fontSize: 50, fontWeight: 600 }}>{text}</span>
+      <span style={{ fontSize: useVertical() ? 46 : 50, fontWeight: 600, lineHeight: 1.2 }}>{text}</span>
     </Rise>
   );
 }
@@ -87,10 +105,7 @@ const Virada = () => {
   const glow = interpolate(frame, [0, 40], [0, 1], { extrapolateRight: "clamp" });
   return (
     <Stage style={{ alignItems: "center", textAlign: "center", background: `radial-gradient(circle at 50% 45%, rgba(40,97,229,${0.35 * glow}), ${C.bg} 60%)` }}>
-      <Rise style={{ display: "flex", alignItems: "center", gap: 28 }}>
-        <Logo size={120} />
-        <Wordmark size={110} />
-      </Rise>
+      <Brand logo={120} word={110} />
       <Rise delay={20}>
         <p style={{ fontSize: 52, color: C.muted, margin: "40px 0 0", maxWidth: 1300 }}>Do pedido à etiqueta impressa, sem abrir pedido por pedido.</p>
       </Rise>
@@ -98,12 +113,31 @@ const Virada = () => {
   );
 };
 
-/** Tela real com leve aproximação e legenda à esquerda. */
-function Beneficio({ image, title, text }: { image: string; title: string; text: string }) {
+/** Tela real com leve aproximação e legenda (à esquerda; no vertical, em cima e a tela do celular embaixo). */
+function Beneficio({ image, phone, title, text }: { image: string; phone: string; title: string; text: string }) {
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
   const zoom = interpolate(frame, [0, durationInFrames], [1, 1.07]);
   const shot = useEnter(8);
+  if (useVertical())
+    return (
+      <AbsoluteFill style={{ ...font, background: C.bg, alignItems: "center", padding: "150px 80px 0" }}>
+        <div style={{ alignSelf: "stretch" }}>
+          <Rise>
+            <div style={{ width: 72, height: 6, borderRadius: 3, background: C.blue, marginBottom: 32 }} />
+          </Rise>
+          <Rise delay={6}>
+            <h2 style={{ fontSize: 66, fontWeight: 800, lineHeight: 1.1, letterSpacing: -1.5, margin: 0 }}>{title}</h2>
+          </Rise>
+          <Rise delay={16}>
+            <p style={{ fontSize: 36, lineHeight: 1.4, color: C.muted, margin: "24px 0 0" }}>{text}</p>
+          </Rise>
+        </div>
+        <div style={{ ...shot, marginTop: 64, width: 560, height: 1212, overflow: "hidden", borderRadius: 48, border: `12px solid ${C.line}`, boxShadow: "0 40px 120px rgba(0,0,0,.6)" }}>
+          <Img src={staticFile(phone)} style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top", transform: `scale(${zoom})`, transformOrigin: "50% 20%" }} />
+        </div>
+      </AbsoluteFill>
+    );
   return (
     <AbsoluteFill style={{ ...font, background: C.bg, flexDirection: "row", alignItems: "center", padding: "0 0 0 120px", gap: 80 }}>
       <div style={{ width: 560, flex: "none" }}>
@@ -133,9 +167,9 @@ const TRUST = [
 const Confianca = () => (
   <Stage>
     <Rise>
-      <h2 style={{ fontSize: 64, fontWeight: 800, margin: "0 0 56px", letterSpacing: -1.5 }}>E com os seus dados protegidos</h2>
+      <h2 style={{ fontSize: 64, fontWeight: 800, margin: "0 0 56px", letterSpacing: -1.5, lineHeight: 1.1 }}>E com os seus dados protegidos</h2>
     </Rise>
-    <div style={{ display: "flex", gap: 48 }}>
+    <div style={{ display: "flex", flexDirection: useVertical() ? "column" : "row", gap: 48 }}>
       {TRUST.map(([title, text], i) => (
         <Rise key={title} delay={20 + i * 18} style={{ flex: 1, borderTop: `6px solid ${C.blue}`, paddingTop: 28 }}>
           <h3 style={{ fontSize: 40, fontWeight: 700, margin: 0 }}>{title}</h3>
@@ -146,29 +180,29 @@ const Confianca = () => (
   </Stage>
 );
 
-const Convite = () => (
-  <Stage style={{ alignItems: "center", textAlign: "center" }}>
-    <Rise style={{ display: "flex", alignItems: "center", gap: 28 }}>
-      <Logo size={110} />
-      <Wordmark size={100} />
-    </Rise>
-    <Rise delay={20}>
-      <p style={{ fontSize: 48, color: C.muted, margin: "44px 0 0" }}>Menos tempo na etiqueta, mais tempo vendendo.</p>
-    </Rise>
-    <Rise delay={40}>
-      <p style={{ fontSize: 46, fontWeight: 700, margin: "56px 0 0", padding: "22px 44px", borderRadius: 16, background: C.blue }}>seller.adapterco.com.br/apresentacao</p>
-    </Rise>
-  </Stage>
-);
+const Convite = () => {
+  const v = useVertical();
+  return (
+    <Stage style={{ alignItems: "center", textAlign: "center" }}>
+      <Brand logo={110} word={100} />
+      <Rise delay={20}>
+        <p style={{ fontSize: 48, color: C.muted, margin: "44px 0 0", lineHeight: 1.3 }}>Menos tempo na etiqueta, mais tempo vendendo.</p>
+      </Rise>
+      <Rise delay={40}>
+        <p style={{ fontSize: v ? 36 : 46, fontWeight: 700, margin: "56px 0 0", padding: "22px 40px", borderRadius: 16, background: C.blue }}>seller.adapterco.com.br/apresentacao</p>
+      </Rise>
+    </Stage>
+  );
+};
 
 const SCENES: [number, ReactNode][] = [
   [90, <Abertura />],
   [360, <Dores />],
   [120, <Virada />],
-  [240, <Beneficio image="expedicao.jpg" title="Todos os envios prontos em uma tela" text="As vendas de todas as contas chegam sozinhas, já separadas entre prontas, aguardando e com problema." />],
-  [240, <Beneficio image="lote.jpg" title="Um PDF com todas as etiquetas" text="Escolha os envios, gere o lote e imprima de uma vez. Reimpressões ficam registradas com o motivo." />],
-  [240, <Beneficio image="separacao.jpg" title="Separação somada por produto" text="Quem separa recebe a quantidade de cada produto e variação, sem ler etiqueta por etiqueta." />],
-  [240, <Beneficio image="whatsapp.jpg" title="A expedição avisada no WhatsApp" text="Resumos e etiquetas chegam para a equipe certa, no horário da coleta, com histórico do que foi enviado." />],
+  [240, <Beneficio image="expedicao.jpg" phone="expedicao-celular.jpg" title="Todos os envios prontos em uma tela" text="As vendas de todas as contas chegam sozinhas, já separadas entre prontas, aguardando e com problema." />],
+  [240, <Beneficio image="lote.jpg" phone="lote-celular.jpg" title="Um PDF com todas as etiquetas" text="Escolha os envios, gere o lote e imprima de uma vez. Reimpressões ficam registradas com o motivo." />],
+  [240, <Beneficio image="separacao.jpg" phone="separacao-celular.jpg" title="Separação somada por produto" text="Quem separa recebe a quantidade de cada produto e variação, sem ler etiqueta por etiqueta." />],
+  [240, <Beneficio image="whatsapp.jpg" phone="whatsapp-celular.jpg" title="A expedição avisada no WhatsApp" text="Resumos e etiquetas chegam para a equipe certa, no horário da coleta, com histórico do que foi enviado." />],
   [180, <Confianca />],
   [210, <Convite />],
 ];

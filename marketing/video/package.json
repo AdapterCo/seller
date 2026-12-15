@@ -5,7 +5,9 @@
   "scripts": {
     "assets": "node scripts/copy-assets.mjs",
     "studio": "npm run assets && remotion studio src/index.ts",
-    "render": "npm run assets && remotion render src/index.ts Apresentacao ../../docs/marca/adapter-seller-apresentacao.mp4 --crf=28 --browser-executable=\"C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe\""
+    "render": "npm run assets && npm run render:horizontal && npm run render:vertical",
+    "render:horizontal": "remotion render src/index.ts Apresentacao ../../docs/marca/adapter-seller-apresentacao.mp4 --crf=28 --browser-executable=\"C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe\"",
+    "render:vertical": "remotion render src/index.ts ApresentacaoVertical ../../docs/marca/adapter-seller-apresentacao-vertical.mp4 --crf=28 --browser-executable=\"C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe\""
   },
   "dependencies": {
     "@remotion/cli": "4.0.550",
